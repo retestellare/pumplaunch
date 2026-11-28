@@ -8,6 +8,7 @@ import {
   loadAccount,
 } from '@/lib/stellar';
 import { fetchMarkets } from '@/lib/market';
+import { requestLogo } from '@/lib/tomlImage';
 
 // The app trades against these two quote assets, so a listing is probed for
 // both and keeps whichever markets the asset really has.
@@ -49,6 +50,10 @@ export async function lookupExternalToken(code, issuer) {
     fetchMarkets(assetCode, address, { quotes: QUOTE_PROBES, xlmPerUsdc }),
   ]);
 
+  // The issuer's toml is the only place an outside asset publishes its logo, and
+  // the browser usually cannot read it — the backend does, and caches the answer.
+  const logo = meta?.logo || (await requestLogo(assetCode, address, meta?.homeDomain));
+
   const pools = QUOTE_PROBES.filter((q) => markets.markets?.[q]?.pool);
   const hasBook = QUOTE_PROBES.some((q) => {
     const book = markets.markets?.[q]?.book;
@@ -59,7 +64,7 @@ export async function lookupExternalToken(code, issuer) {
     asset_code: assetCode,
     issuer: address,
     name: meta?.name || assetCode,
-    image_url: meta?.logo || '',
+    image_url: logo || '',
     home_domain: account.home_domain || meta?.homeDomain || '',
     supply: issued.supply,
     holders: issued.accounts || stats.holders || 0,

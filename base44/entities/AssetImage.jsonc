@@ -1,0 +1,46 @@
+{
+  "name": "AssetImage",
+  "type": "object",
+  "properties": {
+    "asset_key": {
+      "type": "string"
+    },
+    "code": {
+      "type": "string"
+    },
+    "issuer": {
+      "type": "string"
+    },
+    "home_domain": {
+      "type": "string"
+    },
+    "image_url": {
+      "type": "string"
+    },
+    "resolved_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "asset_key"
+  ],
+  "rls": {
+    "read": null,
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

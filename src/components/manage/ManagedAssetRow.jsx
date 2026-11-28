@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import TokenIcon from '@/components/TokenIcon';
 import { formatPrice } from '@/lib/candles';
-import { COLLECTION, assetCode, assetImage, assetPath } from '@/lib/registry';
+import { COLLECTION, assetCode, assetImage, assetIssuer, assetPath } from '@/lib/registry';
 
 function fmtXlm(n) {
   const v = parseFloat(n) || 0;
@@ -29,7 +29,10 @@ export default function ManagedAssetRow({ kind, record, data }) {
       className="block px-3 py-3 bg-[#141518] rounded-xl mb-2 active:bg-[#1a1c20] transition"
     >
       <div className="flex items-center gap-3">
-        <TokenIcon token={{ symbol: code, image_url: assetImage(record, kind) }} size={36} />
+        <TokenIcon
+          token={{ symbol: code, issuer: assetIssuer(record, kind), image_url: assetImage(record, kind) }}
+          size={36}
+        />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="font-semibold text-sm shrink-0">${code || '—'}</span>

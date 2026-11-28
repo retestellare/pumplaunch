@@ -74,7 +74,14 @@ export default function ManageAsset() {
           <>
             <div className="bg-[#141518] rounded-2xl p-4">
               <div className="flex items-center gap-3">
-                <TokenIcon token={{ symbol: code, image_url: assetImage(record, kind) }} size={44} />
+                <TokenIcon
+                  token={{
+                    symbol: code,
+                    issuer: assetIssuer(record, kind),
+                    image_url: assetImage(record, kind),
+                  }}
+                  size={44}
+                />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1.5">
                     <span className="font-bold text-base shrink-0">${code || '—'}</span>
