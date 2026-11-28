@@ -24,6 +24,7 @@ import { resolveProfile } from '@/lib/profiles';
 import DailyPlunchClaim from '@/components/plunch/DailyPlunchClaim';
 import { useRefreshTick, refreshApp } from '@/lib/appRefresh';
 import DonateButton from '@/components/donate/DonateButton';
+import TelegramCard from '@/components/community/TelegramCard';
 
 const MODES = [
   { key: 'coins', label: '🐸 Memecoins' },
@@ -227,6 +228,9 @@ export default function Home() {
           <Leaderboard tokens={allTokens} walletAddress={wallet?.address} />
         </div>
       )}
+      <div className="px-3 pt-3">
+        <TelegramCard />
+      </div>
       <SettingsMenu
         open={showSettings}
         onOpenChange={setShowSettings}
