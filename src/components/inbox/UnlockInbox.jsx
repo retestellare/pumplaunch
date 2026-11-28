@@ -15,13 +15,16 @@ export default function UnlockInbox({ wallet, onUnlocked }) {
       await signInboxProof(wallet);
       onUnlocked?.();
     } catch (err) {
-      const unsupported =
-        err?.code === -3 || /does not support/i.test(err?.message || '');
-      setError(
-        unsupported
-          ? 'This wallet cannot sign messages. Connect Freighter, xBull, LOBSTR or WalletConnect to open your inbox.'
-          : 'Signing was cancelled. Tap again to unlock your inbox.'
-      );
+      const reason = String(err?.message || '');
+      if (/reject|declin|cancel|denied|abort/i.test(reason)) {
+        setError('Signing was cancelled. Tap again to unlock your inbox.');
+      } else if (/does not support|not support|unsupported/i.test(reason)) {
+        setError('This wallet cannot sign. Reconnect it and try again.');
+      } else {
+        setError(
+          `Could not unlock with this wallet${reason ? ` (${reason.slice(0, 120)})` : ''}. Reconnect it and tap again.`
+        );
+      }
     } finally {
       setBusy(false);
     }
@@ -34,8 +37,8 @@ export default function UnlockInbox({ wallet, onUnlocked }) {
       </div>
       <h2 className="mt-3 text-sm font-bold text-white">Your inbox is private</h2>
       <p className="mt-1.5 text-[12px] leading-relaxed text-white/45">
-        Only you and the wallet you are talking to can read these messages. Sign a
-        free message with your wallet to open it on this device. No transaction, no fee.
+        Only you and the wallet you are talking to can read these messages. Sign once
+        with your wallet to open it on this device. Nothing is sent and nothing is charged.
       </p>
       <button
         onClick={unlock}

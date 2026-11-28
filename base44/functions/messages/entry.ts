@@ -1,5 +1,11 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
-import { Keypair, hash } from 'npm:@stellar/stellar-sdk@17.1.0';
+import {
+  Keypair,
+  Networks,
+  Transaction,
+  TransactionBuilder,
+  hash,
+} from 'npm:@stellar/stellar-sdk@17.1.0';
 import { Buffer } from 'node:buffer';
 
 // Direct messages are private to the two wallets in the conversation. The
@@ -11,8 +17,13 @@ const ADDRESS_RE = /^G[A-Z2-7]{55}$/;
 const PAGE = 100;
 const MAX_BODY = 2000;
 
-function proofIsValid(wallet: string, proof: any): boolean {
-  if (!ADDRESS_RE.test(wallet || '')) return false;
+// A wallet that cannot sign a plain message signs a small transaction instead:
+// one empty-data operation from that wallet, signed but never submitted, so no
+// funds move. Only that shape is accepted, so no real payment can be reused as
+// a proof of ownership.
+const TX_PROOF_NAME = 'pl-inbox';
+
+function messageProofIsValid(wallet: string, proof: any): boolean {
   if (!proof || typeof proof.message !== 'string' || typeof proof.signature !== 'string') return false;
 
   let body: any;
@@ -30,6 +41,41 @@ function proofIsValid(wallet: string, proof: any): boolean {
   } catch {
     return false;
   }
+}
+
+function transactionProofIsValid(wallet: string, proof: any): boolean {
+  if (!proof || typeof proof.xdr !== 'string') return false;
+  if (!proof.exp || Date.now() > Number(proof.exp)) return false;
+
+  try {
+    const tx = TransactionBuilder.fromXDR(proof.xdr, Networks.PUBLIC);
+    if (!(tx instanceof Transaction)) return false;
+    if (tx.source !== wallet) return false;
+
+    const ops: any[] = tx.operations || [];
+    if (ops.length !== 1) return false;
+    if (ops[0]?.type !== 'manageData' || ops[0]?.name !== TX_PROOF_NAME) return false;
+
+    const digest = tx.hash();
+    const key = Keypair.fromPublicKey(wallet);
+    return tx.signatures.some((sig: any) => {
+      try {
+        const bytes = sig?.signature?.toBytes?.() || sig?.signature || sig;
+        if (!bytes) return false;
+        return key.verify(digest, Buffer.from(bytes));
+      } catch {
+        return false;
+      }
+    });
+  } catch {
+    return false;
+  }
+}
+
+function proofIsValid(wallet: string, proof: any): boolean {
+  if (!ADDRESS_RE.test(wallet || '')) return false;
+  if (proof?.kind === 'tx') return transactionProofIsValid(wallet, proof);
+  return messageProofIsValid(wallet, proof);
 }
 
 export default async function (req: Request): Promise<Response> {

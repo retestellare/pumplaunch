@@ -18,7 +18,7 @@ export default function ComposeSheet({ open, onOpenChange }) {
     if (!open) return;
     setQuery('');
     base44.entities.Profile
-      .list('-created_date', 100)
+      .list('-created_date', 200)
       .then((list) => setPeople(list || []))
       .catch(() => setPeople([]));
   }, [open]);
@@ -30,7 +30,7 @@ export default function ComposeSheet({ open, onOpenChange }) {
           (p.display_name || '').toLowerCase().includes(q) ||
           (p.wallet_address || '').toLowerCase().includes(q)
       )
-    : people.slice(0, 12);
+    : people;
   const direct = ADDRESS_RE.test(query.trim());
 
   const go = (address) => {
@@ -42,9 +42,9 @@ export default function ComposeSheet({ open, onOpenChange }) {
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="bottom"
-        className="max-h-[80vh] gap-0 rounded-t-2xl border-white/10 bg-[#0f1013] p-0 text-white"
+        className="flex max-h-[80vh] flex-col gap-0 rounded-t-2xl border-white/10 bg-[#0f1013] p-0 text-white"
       >
-        <div className="border-b border-white/5 px-4 pb-3 pt-4">
+        <div className="shrink-0 border-b border-white/5 px-4 pb-3 pt-4">
           <SheetTitle className="text-base font-bold text-white">New message</SheetTitle>
           <div className="mt-3 flex items-center gap-2 rounded-xl bg-[#141518] px-3">
             <Search size={15} className="text-white/30" />
@@ -57,7 +57,7 @@ export default function ComposeSheet({ open, onOpenChange }) {
           </div>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-2">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-2 pb-6">
           {direct && (
             <button
               onClick={() => go(query.trim())}
