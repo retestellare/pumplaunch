@@ -1,16 +1,21 @@
 import { useState } from 'react';
-import { Heart, Loader2 } from 'lucide-react';
+import { Heart, Loader2, Share2 } from 'lucide-react';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { useWallet } from '@/lib/wallet';
+import { useToast } from '@/components/ui/use-toast';
 import { refreshApp } from '@/lib/appRefresh';
+import { donationShare, sharePayload } from '@/lib/share';
 import { DONATION_ADDRESS, DONATION_PRESETS, sendDonation } from '@/lib/donate';
 
 export default function DonateSheet({ open, onOpenChange }) {
   const { wallet, connect, connecting } = useWallet();
+  const { toast } = useToast();
   const [amount, setAmount] = useState(String(DONATION_PRESETS[0]));
   const [sending, setSending] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [error, setError] = useState('');
   const [hash, setHash] = useState('');
+  const [sentAmount, setSentAmount] = useState(0);
 
   const value = parseFloat(amount);
   const valid = value > 0;
@@ -20,6 +25,7 @@ export default function DonateSheet({ open, onOpenChange }) {
     setError('');
     try {
       const result = await sendDonation(wallet.address, value);
+      setSentAmount(value);
       setHash(result?.hash || 'sent');
       refreshApp();
     } catch (err) {
@@ -51,6 +57,18 @@ export default function DonateSheet({ open, onOpenChange }) {
                   View transaction
                 </a>
               )}
+              <button
+                onClick={async () => {
+                  setSharing(true);
+                  await sharePayload({ ...donationShare({ amount: sentAmount }), toast });
+                  setSharing(false);
+                }}
+                disabled={sharing}
+                className="w-full h-11 rounded-xl border border-[#00F59B]/35 bg-[#00F59B]/[.08] text-[11px] font-black uppercase tracking-[.1em] text-[#00F59B] flex items-center justify-center gap-2 disabled:opacity-60"
+              >
+                <Share2 size={14} />
+                {sharing ? 'Opening…' : 'Share your donation'}
+              </button>
             </div>
           ) : (
             <>
@@ -73,6 +91,10 @@ export default function DonateSheet({ open, onOpenChange }) {
                   </button>
                 ))}
               </div>
+              <div className="space-y-1.5">
+                <p className="text-[10px] font-black tracking-[.14em] uppercase text-[#F2F7F4]/35">
+                  Or type your own amount
+                </p>
               <div className="flex items-center gap-2 bg-black/30 border border-white/5 rounded-xl px-3 focus-within:border-[#00F59B]/40">
                 <input
                   type="number"
@@ -84,6 +106,7 @@ export default function DonateSheet({ open, onOpenChange }) {
                   className="flex-1 min-w-0 bg-transparent py-3 text-[14px] outline-none"
                 />
                 <span className="text-[12px] font-bold text-[#F2F7F4]/40">XLM</span>
+              </div>
               </div>
               <div className="text-[11px] text-[#F2F7F4]/40 space-y-1">
                 <p className="font-mono break-all">To: {DONATION_ADDRESS}</p>

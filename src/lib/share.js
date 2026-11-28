@@ -185,6 +185,16 @@ export function referralPayoutShare({ amount }) {
   };
 }
 
+// A donation is a show of support, so the donor can post it and nudge others.
+export function donationShare({ amount }) {
+  const label = (parseFloat(amount) || 0).toLocaleString('en-US', { maximumFractionDigits: 7 });
+  return {
+    title: `Donated ${label} XLM to ${APP_NAME}`,
+    text: `💚 Just donated ${label} XLM to support ${APP_NAME}. Help keep the Stellar launchpad running.`,
+    url: absoluteUrl('/'),
+  };
+}
+
 // The daily free drop is public proof the platform pays out, so the receipt is
 // written to be posted as-is.
 export function plunchDropShare({ amount }) {

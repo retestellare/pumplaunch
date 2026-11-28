@@ -9,6 +9,13 @@ ORG_DESCRIPTION="Stellar Pump — launch and trade memecoins and NFT collections
 ORG_KEYWORDS="stellar, memecoin, nft, launchpad, xlm, dex"
 
 [[CURRENCIES]]
+code="GBLN"
+issuer="GDF4KJWCEGPOERIZWTTYJH4YV6OVF4CQF2GH3CODNOOTC73GDPBHBFDA"
+name="SOROBAN GOBLIN"
+desc="Soroban Goblin (GBLN) is a community-driven meme token on the Stellar Network built around the cult of ultra-low fees, fast settlement, and hoarding every saved fraction of a cent while other chains bleed gas. Framed around meme lore and an experimental \"Fee-Hoard Telemetry\" simulator that tracks simulated fee-saving ranks and batch-queue status for wallets holding GBLN, the token has a strict maximum supply of 1,000,000 GBLN with permanently locked (blackholed) issuer keys so no extra supply can ever be minted. 50% of the total supply (500,000 GBLN) is allocated to a long-term holder airdrop distributed across 4 unannounced on-chain snapshots over a 120-day epoch: non-custodial Stellar wallets that maintain a continuous, non-selling balance across all snapshot checkpoints qualify for the distribution pool, whereas addresses that sell between checkpoints are disqualified from that drop. (Experimental meme & telemetry token; no guaranteed financial return, yield, or investment promise.)"
+image="https://base44.app/api/apps/6aa9bbacb0994d71286ed596/files/mp/public/6aa9bbacb0994d71286ed596/39111b5f2a8336d397a76599241fc01a_SOROBANGOBLIN.png"
+
+[[CURRENCIES]]
 code="WSIG"
 issuer="GAUOI3HBRNE7RXV3N3LYBWOCSTYXBSM3K3VMH3GD5CVS47SW4LEO42R4"
 name="WHALE SIGNAL"
