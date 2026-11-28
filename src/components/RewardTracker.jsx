@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useWallet } from '@/lib/wallet';
-import { attributeReferral, captureReferralFromUrl } from '@/lib/referrals';
+import { captureReferralFromUrl, storedReferral } from '@/lib/referrals';
 import { syncReferralRewards } from '@/lib/referralRewards';
 
 // Headless: remembers an incoming referral link, credits it to the inviter's
@@ -15,9 +15,10 @@ export default function RewardTracker() {
   useEffect(() => {
     if (!wallet?.address) return;
     const address = wallet.address;
-    attributeReferral(address)
-      .then(() => syncReferralRewards(address))
-      .catch(() => {});
+    // Only a wallet that arrived through an invite link has anything to record,
+    // and the backend writes that record itself from the wallet's signed proof.
+    if (!storedReferral()) return;
+    syncReferralRewards(address).catch(() => {});
   }, [wallet?.address]);
 
   return null;

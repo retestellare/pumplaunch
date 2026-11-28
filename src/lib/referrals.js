@@ -2,7 +2,6 @@
 // carries the inviter's wallet, and the invited member is credited to them the
 // first time that wallet shows up in the app. The reward itself is decided and
 // written by the backend function once the invited profile is complete.
-import { base44 } from '@/api/base44Client';
 import { rewardsRefUrl } from '@/lib/share';
 
 const KEY = 'sp_referral';
@@ -45,22 +44,5 @@ export function captureReferralFromUrl() {
   return ref.trim();
 }
 
-export async function attributeReferral(address) {
-  const ref = storedReferral();
-  let referral = null;
-
-  // A wallet can never invite itself.
-  if (ref && address && ref !== address) {
-    const existing = await base44.entities.Referral.filter({ referred_wallet: address }, '-created_date', 1);
-    referral =
-      existing && existing.length > 0
-        ? existing[0]
-        : await base44.entities.Referral.create({
-            referrer_wallet: ref,
-            referred_wallet: address,
-            source: 'link',
-          });
-  }
-  if (ref) clearReferral();
-  return referral;
-}
+// The invitation record is written by the rewards function, never by the browser:
+// it only exists once the invited wallet has proved it is held by the caller.

@@ -5,6 +5,7 @@ import { useWallet } from '@/lib/wallet';
 import { claimDropWithTrustline } from '@/lib/plunch';
 import ShareReceiptButton from '@/components/plunch/ShareReceiptButton';
 import { useRefreshTick } from '@/lib/appRefresh';
+import { getProof } from '@/lib/walletProof';
 
 const CLAIM_WINDOW_MS = 24 * 60 * 60 * 1000;
 const formatAmount = (n) => (Number(n) > 0 ? Math.round(Number(n)).toLocaleString('en-US') : '—');
@@ -20,8 +21,18 @@ function countdown(ms) {
 // The app's funded wallet sends the PLUNCH; the claim record it writes is what
 // keeps the 24-hour rule per wallet.
 async function invoke(payload) {
+  // A claim spends the app's own wallet, so it carries the wallet's signed proof
+  // that this device really holds it. Reading the status needs no proof.
+  let proof = null;
+  if (payload.action && payload.action !== 'status') {
+    try {
+      proof = await getProof(payload.wallet_address, 'faucet');
+    } catch (err) {
+      return { data: null, error: err?.message || 'The wallet did not sign the claim.' };
+    }
+  }
   try {
-    const res = await base44.functions.invoke('plunchClaim', payload);
+    const res = await base44.functions.invoke('plunchClaim', proof ? { ...payload, proof } : payload);
     return { data: res?.data ?? res, error: null };
   } catch (err) {
     const data = err?.response?.data;

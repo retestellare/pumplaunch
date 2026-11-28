@@ -2,6 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { secrets } from 'base44:runtime';
 import * as StellarSdk from 'npm:@stellar/stellar-sdk@17.1.0';
 import { networkHash } from './network.ts';
+import { proofIsValid } from '../../shared/walletProof.ts';
 import {
   HORIZON_URL,
   NETWORK_PASSPHRASE,
@@ -65,6 +66,13 @@ export default async function (req) {
 
     if (!StellarSdk.StrKey.isValidEd25519PublicKey(address)) {
       return reply({ error: 'Connect a valid Stellar wallet to continue.' }, 400);
+    }
+
+    // The drop leaves the app's own funded wallet, so the caller proves it holds
+    // the wallet it names before anything is reserved. Reading the status stays
+    // open: the card polls it to draw its countdown.
+    if (action !== 'status' && !proofIsValid(address, body.proof, 'faucet')) {
+      return reply({ error: 'Sign with your wallet to claim your drop.' }, 401);
     }
 
     const funderSecret = secrets.get('PUMPLAUNCH_FUNDER_SECRET');

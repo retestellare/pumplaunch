@@ -83,12 +83,17 @@ export default async function (req) {
       return reply({ error: 'title and content are required' }, 400);
     }
 
-    // The launch workflow calls this with the platform's own credentials; a
-    // signed-in caller must be an admin.
+    // Broadcasting to every accepted device is an admin operation. The launch
+    // workflow calls this as an app admin and the dashboard test alert as a
+    // signed-in admin; a request with no session at all is refused exactly like a
+    // signed-in non-admin, so nobody can push to the app's users anonymously.
     const user = await base44.auth
       .me()
       .catch((error) => (error.status === 401 ? null : Promise.reject(error)));
-    if (user && user.role !== 'admin') {
+    if (!user) {
+      return reply({ error: 'Unauthorized' }, 401);
+    }
+    if (user.role !== 'admin') {
       return reply({ error: 'Forbidden' }, 403);
     }
 

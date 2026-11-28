@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { secrets } from 'base44:runtime';
 import * as StellarSdk from 'npm:@stellar/stellar-sdk@17.1.0';
+import { proofIsValid } from '../../shared/walletProof.ts';
 import {
   HORIZON_URL,
   acquireLock,
@@ -19,6 +20,9 @@ const REWARD_XLM = 1;
 const LOCK_KEY = 'plunch-referral';
 const HISTORY_LIMIT = 30;
 const MAX_CREDITS = 100;
+// One inviter can only earn so many times: a wallet that can invite without limit
+// is the shape of a drain on the payout pool.
+const MAX_INVITES_PER_REFERRER = 20;
 
 const reply = (body, status = 200) => Response.json(body, { status });
 
@@ -34,6 +38,14 @@ export default async function (req) {
 
     if (!StellarSdk.StrKey.isValidEd25519PublicKey(address)) {
       return reply({ error: 'Connect a valid Stellar wallet to continue.' }, 400);
+    }
+
+    // Every action here speaks for a wallet, and the payouts are real: the wallet
+    // must prove it is held by the caller before anything is read, credited or
+    // sent. Without it a caller could read another wallet's history or have
+    // credits created for a wallet it does not control.
+    if (!proofIsValid(address, body.proof, 'rewards')) {
+      return reply({ error: 'Sign with your wallet to use the rewards.' }, 401);
     }
 
     const funder = StellarSdk.Keypair.fromSecret(secrets.get('PUMPLAUNCH_FUNDER_SECRET'));
@@ -85,6 +97,22 @@ export default async function (req) {
 
     // ── sync: both sides are credited once the invited profile is complete ───
     if (action === 'sync') {
+      // The invitation is written here, never by the browser: it exists only
+      // because the wallet that arrived through the link has just proved it is
+      // held by the caller. Referral records are not creatable from the app.
+      const referrer = String(body.referrer_wallet || '').trim();
+      if (StellarSdk.StrKey.isValidEd25519PublicKey(referrer) && referrer !== address) {
+        const captured = await referralsApi.filter({ referred_wallet: address }, { limit: 1 });
+        if (!captured?.items?.length) {
+          await referralsApi.create({
+            referrer_wallet: referrer,
+            referred_wallet: address,
+            source: 'link',
+            verified: false,
+          });
+        }
+      }
+
       const invitedPage = await referralsApi.filter(
         { referred_wallet: address },
         { sort: '-created_date', limit: 5 }
@@ -118,6 +146,11 @@ export default async function (req) {
       let credited = 0;
       for (const invitation of invitations) {
         if (!invitation.referrer_wallet || invitation.referrer_wallet === address) continue;
+        const invitedSoFar = await rewardsApi.count({
+          wallet_address: invitation.referrer_wallet,
+          side: 'inviter',
+        });
+        if (Number(invitedSoFar) >= MAX_INVITES_PER_REFERRER) continue;
         const base = {
           referred_wallet: address,
           plunch: amount,

@@ -5,6 +5,23 @@ const VAULT_SECRET_PREFIX = 'stellarlaunch_vault_secret_';
 const idCache = new Map();
 let saveChain = Promise.resolve();
 
+// Secret keys never touch the disk: they live in this tab's memory only, so a
+// reload drops them and no other script, extension or person on the device can
+// read them back. The launch records in the database hold no secret at all.
+const issuerSecrets = new Map();
+const vaultSecrets = new Map();
+
+// Earlier builds kept these keys in localStorage; they are wiped on load.
+if (typeof window !== 'undefined') {
+  try {
+    Object.keys(window.localStorage)
+      .filter((k) => k.startsWith(SECRET_PREFIX) || k.startsWith(VAULT_SECRET_PREFIX))
+      .forEach((k) => window.localStorage.removeItem(k));
+  } catch {
+    /* storage unavailable */
+  }
+}
+
 function secretKey(walletAddress, symbol) {
   return `${SECRET_PREFIX}${(walletAddress || '').toLowerCase()}_${(symbol || '').toUpperCase()}`;
 }
@@ -40,11 +57,7 @@ async function doSave(attempt) {
   if (!attempt?.wallet_address) return null;
 
   if (attempt.issuer_secret) {
-    try {
-      localStorage.setItem(secretKey(attempt.wallet_address, attempt.symbol), attempt.issuer_secret);
-    } catch {
-      /* storage unavailable */
-    }
+    issuerSecrets.set(secretKey(attempt.wallet_address, attempt.symbol), attempt.issuer_secret);
   }
 
   const record = {
@@ -110,48 +123,28 @@ export async function clearAttempt(walletAddress, symbol) {
   } catch {
     /* ignore */
   }
-  try {
-    localStorage.removeItem(secretKey(walletAddress, symbol));
-    localStorage.removeItem(vaultSecretKey(walletAddress, symbol));
-  } catch {
-    /* ignore */
-  }
+  issuerSecrets.delete(secretKey(walletAddress, symbol));
+  vaultSecrets.delete(vaultSecretKey(walletAddress, symbol));
 }
 
 export function getIssuerSecret(walletAddress, symbol) {
-  try {
-    return localStorage.getItem(secretKey(walletAddress, symbol)) || null;
-  } catch {
-    return null;
-  }
+  return issuerSecrets.get(secretKey(walletAddress, symbol)) || null;
 }
 
-// The issuer key of a launch in flight. It stays in this browser only — never in
-// the database — so a retry can pick the same issuer back up instead of
-// stranding a half-created asset.
+// The issuer key of a launch in flight. It stays in this tab's memory only —
+// never on disk, never in the database — so a retry in the same session can pick
+// the same issuer back up instead of stranding a half-created asset.
 export function setIssuerSecret(walletAddress, symbol, secret) {
-  try {
-    localStorage.setItem(secretKey(walletAddress, symbol), secret);
-  } catch {
-    /* storage unavailable */
-  }
+  issuerSecrets.set(secretKey(walletAddress, symbol), secret);
 }
 
 // The key of the locked-liquidity vault. It signs the vault's deposit and then
 // sets its own weight to zero, so losing it is the point — it is kept in this
-// browser only until the lock transaction lands.
+// tab's memory only until the lock transaction lands.
 export function getVaultSecret(walletAddress, symbol) {
-  try {
-    return localStorage.getItem(vaultSecretKey(walletAddress, symbol)) || null;
-  } catch {
-    return null;
-  }
+  return vaultSecrets.get(vaultSecretKey(walletAddress, symbol)) || null;
 }
 
 export function setVaultSecret(walletAddress, symbol, secret) {
-  try {
-    localStorage.setItem(vaultSecretKey(walletAddress, symbol), secret);
-  } catch {
-    /* storage unavailable */
-  }
+  vaultSecrets.set(vaultSecretKey(walletAddress, symbol), secret);
 }
