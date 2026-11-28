@@ -1,19 +1,22 @@
 import { useState } from 'react';
-import { User, Wallet, Gift, Inbox, Users } from 'lucide-react';
+import { User, Wallet, Gift, Inbox, Users, Upload } from 'lucide-react';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import SettingsRow from '@/components/settings/SettingsRow';
 import NotificationToggle from '@/components/settings/NotificationToggle';
 import PushAlertsRow from '@/components/settings/PushAlertsRow';
 import ProfileEditor from '@/components/ProfileEditor';
+import TokenImportPanel from '@/components/manage/TokenImportPanel';
 import Avatar from '@/components/Avatar';
 import { useWallet } from '@/lib/wallet';
 import { shortAddr } from '@/lib/profiles';
+import { isAdminWallet } from '@/lib/admin';
 
 // The account menu behind the avatar in the home header: who you are, and the
 // settings that belong to this wallet.
 export default function SettingsMenu({ open, onOpenChange, profile, onProfileSaved }) {
   const { wallet } = useWallet();
   const [editing, setEditing] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   const close = () => onOpenChange(false);
   const openProfile = () => {
@@ -91,6 +94,17 @@ export default function SettingsMenu({ open, onOpenChange, profile, onProfileSav
               )}
               <NotificationToggle />
               <PushAlertsRow />
+              {isAdminWallet(wallet?.address) && (
+                <SettingsRow
+                  icon={Upload}
+                  label="Import token"
+                  description="List an asset that already exists on Stellar"
+                  onClick={() => {
+                    close();
+                    setImporting(true);
+                  }}
+                />
+              )}
             </div>
           </div>
         </SheetContent>
@@ -105,6 +119,10 @@ export default function SettingsMenu({ open, onOpenChange, profile, onProfileSav
             }}
           />
         </div>
+      )}
+
+      {importing && (
+        <TokenImportPanel wallet={wallet?.address} onClose={() => setImporting(false)} />
       )}
     </>
   );
