@@ -5,6 +5,8 @@ import useGoBack from '@/hooks/useGoBack';
 import { useWallet } from '@/lib/wallet';
 import { resolveProfile, displayName } from '@/lib/profiles';
 import { fetchConversation, markThreadRead, sendMessage } from '@/lib/social';
+import { hasProof } from '@/lib/messageAuth';
+import UnlockInbox from '@/components/inbox/UnlockInbox';
 import Avatar from '@/components/Avatar';
 import FollowButton from '@/components/social/FollowButton';
 
@@ -36,10 +38,21 @@ export default function Thread() {
   const [draft, setDraft] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  // A conversation opens only once this device has proven it holds the wallet.
+  const [unlocked, setUnlocked] = useState(false);
   const bottomRef = useRef(null);
+
+  useEffect(() => {
+    setUnlocked(!!wallet?.address && hasProof(wallet.address));
+  }, [wallet?.address]);
 
   const load = useCallback(async () => {
     if (!wallet?.address) {
+      setLoading(false);
+      return;
+    }
+    if (!hasProof(wallet.address)) {
+      setMessages([]);
       setLoading(false);
       return;
     }
@@ -107,7 +120,15 @@ export default function Thread() {
       </header>
 
       <main className="space-y-2 px-4 py-4">
-        {loading ? (
+        {wallet?.address && !unlocked ? (
+          <UnlockInbox
+            wallet={wallet.address}
+            onUnlocked={() => {
+              setUnlocked(true);
+              load();
+            }}
+          />
+        ) : loading ? (
           <div className="flex justify-center py-16">
             <Loader2 size={22} className="animate-spin text-[#00ff88]" />
           </div>
@@ -128,6 +149,7 @@ export default function Thread() {
         <div ref={bottomRef} />
       </main>
 
+      {(!wallet?.address || unlocked) && (
       <form
         onSubmit={send}
         className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-0 right-0 z-30 mx-auto flex max-w-lg items-center gap-2 border-t border-white/5 bg-[#0a0b0d]/95 px-3 py-2.5 backdrop-blur"
@@ -148,6 +170,7 @@ export default function Thread() {
           {sending ? <Loader2 size={17} className="animate-spin" /> : <Send size={17} />}
         </button>
       </form>
+      )}
     </div>
   );
 }

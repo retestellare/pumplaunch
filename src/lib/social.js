@@ -1,10 +1,11 @@
 import { base44 } from '@/api/base44Client';
 import { resolveProfiles } from '@/lib/profiles';
+import { cachedProof, hasProof } from '@/lib/messageAuth';
 
 // Wallet-to-wallet social graph. Every identity here is a Stellar address, the
 // same one the profile, the feed and the reward program use.
 
-const MESSAGES = 'DirectMessage';
+const MESSAGES_FN = 'messages';
 const FOLLOWS = 'Follow';
 const NOTES = 'SocialNotification';
 const TEAMS = 'Team';
@@ -69,6 +70,21 @@ export async function unfollowUser(from, to) {
 }
 
 // ── Messages ─────────────────────────────────────────────────────────────────
+// A conversation is private to the two wallets in it, so the records stay
+// admin-only and every call goes through the backend, which answers only a
+// wallet that has proven it is held on this device (see messageAuth).
+async function inboxCall(action, wallet, extra = {}) {
+  const proof = cachedProof(wallet);
+  if (!proof) {
+    const err = new Error('INBOX_LOCKED');
+    err.code = 'INBOX_LOCKED';
+    throw err;
+  }
+  const res = await base44.functions.invoke(MESSAGES_FN, { action, wallet, proof, ...extra });
+  if (res.data?.error) throw new Error(res.data.error);
+  return res.data || {};
+}
+
 // The first message a stranger sends is a request: it waits in its own tab until
 // the receiver answers it. Someone the receiver follows writes straight into the
 // inbox.
@@ -76,17 +92,7 @@ export async function sendMessage({ from, to, body }) {
   const text = String(body || '').trim();
   if (!from || !to || from === to || !text) return null;
 
-  const [known, prior] = await Promise.all([
-    isFollowing(to, from),
-    base44.entities[MESSAGES].count({ from_wallet: from, to_wallet: to }),
-  ]);
-
-  const message = await base44.entities[MESSAGES].create({
-    from_wallet: from,
-    to_wallet: to,
-    body: text.slice(0, 2000),
-    is_request: !known && (prior || 0) === 0,
-  });
+  const { message } = await inboxCall('send', from, { other: to, body: text });
 
   await notify({
     wallet: to,
@@ -100,29 +106,18 @@ export async function sendMessage({ from, to, body }) {
 
 export async function fetchConversation(wallet, other) {
   if (!wallet || !other) return [];
-  // Read both directions separately, then interleave: one query per side is the
-  // cheapest thing the server can answer.
-  const [mine, theirs] = await Promise.all([
-    base44.entities[MESSAGES].filter({ from_wallet: wallet, to_wallet: other }, '-created_date', 100),
-    base44.entities[MESSAGES].filter({ from_wallet: other, to_wallet: wallet }, '-created_date', 100),
-  ]);
+  const { mine, theirs } = await inboxCall('conversation', wallet, { other });
   return [...(mine || []), ...(theirs || [])].sort(
     (a, b) => new Date(a.created_date).getTime() - new Date(b.created_date).getTime()
   );
 }
 
 export async function markThreadRead(wallet, other) {
-  await base44.entities[MESSAGES].updateMany(
-    { from_wallet: other, to_wallet: wallet, read: false },
-    { $set: { read: true } }
-  );
+  await inboxCall('markRead', wallet, { other });
 }
 
 export async function acceptRequest(wallet, other) {
-  await base44.entities[MESSAGES].updateMany(
-    { from_wallet: other, to_wallet: wallet, is_request: true },
-    { $set: { is_request: false, read: true } }
-  );
+  await inboxCall('accept', wallet, { other });
 }
 
 // One row per person, newest message first, split into the two inbox tabs.
@@ -130,10 +125,7 @@ export async function fetchThreads(wallet) {
   const empty = { conversations: [], requests: [], unread: 0 };
   if (!wallet) return empty;
 
-  const [sent, received] = await Promise.all([
-    base44.entities[MESSAGES].filter({ from_wallet: wallet }, '-created_date', 100),
-    base44.entities[MESSAGES].filter({ to_wallet: wallet }, '-created_date', 100),
-  ]);
+  const { sent, received } = await inboxCall('threads', wallet);
   const list = [...(sent || []), ...(received || [])].sort(
     (a, b) => new Date(b.created_date).getTime() - new Date(a.created_date).getTime()
   );
@@ -173,9 +165,10 @@ export async function fetchThreads(wallet) {
 }
 
 export async function unreadMessages(wallet) {
-  if (!wallet) return 0;
-  const n = await base44.entities[MESSAGES].count({ to_wallet: wallet, read: false });
-  return n || 0;
+  // No proof on this device yet means no badge, not a signing prompt on the feed.
+  if (!wallet || !hasProof(wallet)) return 0;
+  const { count } = await inboxCall('unread', wallet);
+  return count || 0;
 }
 
 // ── Activity ─────────────────────────────────────────────────────────────────

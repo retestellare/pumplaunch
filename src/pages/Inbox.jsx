@@ -11,6 +11,8 @@ import {
 import ThreadRow from '@/components/inbox/ThreadRow';
 import ActivityRow from '@/components/inbox/ActivityRow';
 import ComposeSheet from '@/components/inbox/ComposeSheet';
+import UnlockInbox from '@/components/inbox/UnlockInbox';
+import { hasProof } from '@/lib/messageAuth';
 
 const TABS = [
   { key: 'messages', label: 'Messages' },
@@ -28,11 +30,17 @@ export default function Inbox() {
   const [activity, setActivity] = useState([]);
   const [loading, setLoading] = useState(true);
   const [composing, setComposing] = useState(false);
+  // Conversations open only once this device has proven it holds the wallet.
+  const [unlocked, setUnlocked] = useState(false);
+
+  useEffect(() => {
+    setUnlocked(!!wallet?.address && hasProof(wallet.address));
+  }, [wallet?.address]);
 
   const load = useCallback(async () => {
-    if (!wallet?.address) {
+    if (!wallet?.address || !hasProof(wallet.address)) {
       setThreads(EMPTY);
-      setActivity([]);
+      setActivity(wallet?.address ? await fetchActivity(wallet.address).catch(() => []) : []);
       setLoading(false);
       return;
     }
@@ -122,6 +130,14 @@ export default function Inbox() {
               {connecting ? 'Connecting…' : 'Connect wallet'}
             </button>
           </div>
+        ) : tab !== 'activity' && !unlocked ? (
+          <UnlockInbox
+            wallet={wallet.address}
+            onUnlocked={() => {
+              setUnlocked(true);
+              load();
+            }}
+          />
         ) : loading ? (
           <div className="flex justify-center py-16">
             <Loader2 size={22} className="animate-spin text-[#00ff88]" />
