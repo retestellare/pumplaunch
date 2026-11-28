@@ -3,6 +3,7 @@ import { Users } from 'lucide-react';
 import TokenIcon from './TokenIcon';
 import PoolBadge from './PoolBadge';
 import { launchTag } from '@/lib/launchTag';
+import { formatXlmPrice } from '@/lib/price';
 
 // Rows stagger in; the first four also carry the price flash from the terminal design.
 const rowDelay = (i) => (i < 4 ? `${0.3 + i * 0.08}s` : '0s');
@@ -54,7 +55,7 @@ export default function TokenCard({ token, rank, index = 0 }) {
           style={{ animationDelay: priceDelay(index) }}
           className="text-[12px] font-bold tabular-nums rounded-[4px] px-0.5 animate-[sp-flash_1.4s_ease-out_both]"
         >
-          {token.price != null ? `$${Number(token.price).toFixed(8)}` : '—'}
+          {formatXlmPrice(token.price)}
         </div>
         <div
           className={`text-[11px] font-extrabold mt-0.5 ${

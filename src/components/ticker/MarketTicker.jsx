@@ -2,17 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { fetchNewHolders } from '@/lib/leaderboard';
 import TickerTape from '@/components/ticker/TickerTape';
 import TokenIcon from '@/components/TokenIcon';
+import { formatXlmPrice } from '@/lib/price';
 
 // Only the hottest tokens are swept for buys — one Horizon sweep is expensive.
 const BUY_TOKENS = 14;
-
-function fmtPrice(price) {
-  const n = Number(price);
-  if (!n) return '$0.00';
-  if (n >= 1) return `$${n.toFixed(4)}`;
-  if (n >= 0.001) return `$${n.toFixed(6)}`;
-  return `$${n.toFixed(8)}`;
-}
 
 function ago(iso) {
   const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -33,7 +26,7 @@ function PriceItem({ token }) {
       <TokenIcon token={token} size={20} shape="square" />
       <span className="font-extrabold text-[11px] whitespace-nowrap">${token.symbol}</span>
       <span className="font-mono text-[10px] text-[#F2F7F4]/55 tabular-nums whitespace-nowrap">
-        {fmtPrice(token.price)}
+        {formatXlmPrice(token.price)}
       </span>
       <span
         className={`text-[10px] font-extrabold tabular-nums whitespace-nowrap ${

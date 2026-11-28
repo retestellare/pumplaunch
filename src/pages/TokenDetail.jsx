@@ -19,6 +19,7 @@ import ShareButton from '@/components/ShareButton';
 import TokenOgPreview from '@/components/TokenOgPreview';
 import { tokenShare } from '@/lib/share';
 import { ensureOgCard } from '@/lib/ogImage';
+import { formatXlmPrice } from '@/lib/price';
 
 function fmtXlm(n, d = 2) {
   if (n == null || isNaN(n)) return '—';
@@ -130,7 +131,7 @@ export default function TokenDetail() {
             <TokenIcon token={token} size={56} />
           </div>
           <div className="flex items-end gap-2 mt-4">
-            <span className="text-3xl font-bold">{price != null ? `${price.toFixed(8)} XLM` : '—'}</span>
+            <span className="text-3xl font-bold">{formatXlmPrice(price)}</span>
             <span className={`text-sm font-bold pb-1 ${change24h == null ? 'text-white/30' : positive ? 'text-[#00ff88]' : 'text-[#ff3b5c]'}`}>
               {change24h == null ? '—' : `${positive ? '+' : ''}${change24h.toFixed(2)}%`}
             </span>
