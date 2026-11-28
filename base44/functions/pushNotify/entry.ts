@@ -1,19 +1,81 @@
-// Native push alert for app users.
+// Web push alerts for the devices that accepted notifications.
 //
-// Called by the "Launch Push" workflow right after a new token is listed, and by
-// admins from the dashboard. Every app user gets the alert on their phone; a
-// single undeliverable device never fails the run, the counts come back instead.
+// The app asks the phone for permission, saves the accepted device here, and
+// this function sends to exactly those devices. Called by the "Launch Push"
+// workflow right after a new token is listed, and by admins for a test alert.
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import webpush from 'npm:web-push@3.6.7';
 
 // A Worker holds six connections at once, so sends go out in small batches.
 const BATCH = 6;
+const SUBJECT = 'mailto:support@pumplaunch.app';
+const ICON =
+  'https://media.base44.com/images/public/6aa9bbacb0994d71286ed596/4b2b32c66_logo.png';
 
 const reply = (body, status = 200) => Response.json(body, { status });
+
+// One signing key pair for the whole app, created on first use and kept.
+async function vapidKeys(base44) {
+  const page = await base44.asServiceRole.entities.PushConfig.filter({}, { sort: 'created_date', limit: 1 });
+  const row = page?.items?.[0];
+  if (row?.public_key && row?.private_key) return row;
+  const keys = webpush.generateVAPIDKeys();
+  return await base44.asServiceRole.entities.PushConfig.create({
+    public_key: keys.publicKey,
+    private_key: keys.privateKey,
+  });
+}
 
 export default async function (req) {
   try {
     const base44 = createClientFromRequest(req);
     const body = await req.json().catch(() => ({}));
+    const action = String(body.action || 'send');
+
+    // The phone needs the public key before it can subscribe.
+    if (action === 'public_key') {
+      const keys = await vapidKeys(base44);
+      return reply({ public_key: keys.public_key });
+    }
+
+    // A device the user just allowed. Re-subscribing the same device refreshes
+    // its keys instead of adding a duplicate.
+    if (action === 'subscribe') {
+      const subscription = body.subscription || {};
+      const endpoint = String(subscription.endpoint || '').trim();
+      const p256dh = String(subscription.keys?.p256dh || '').trim();
+      const auth = String(subscription.keys?.auth || '').trim();
+      if (!/^https:\/\//.test(endpoint) || !p256dh || !auth) {
+        return reply({ error: 'A valid push subscription is required' }, 400);
+      }
+
+      const device = {
+        endpoint: endpoint.slice(0, 1000),
+        p256dh,
+        auth,
+        active: true,
+        accepted_at: new Date().toISOString(),
+        user_agent: String(body.user_agent || '').slice(0, 300),
+        wallet_address: String(body.wallet_address || '').slice(0, 100),
+      };
+
+      const page = await base44.asServiceRole.entities.PushDevice.filter({ endpoint: device.endpoint }, { limit: 1 });
+      const existing = page?.items?.[0];
+      if (existing) {
+        await base44.asServiceRole.entities.PushDevice.update(existing.id, device);
+        return reply({ saved: true, device_id: existing.id });
+      }
+      const created = await base44.asServiceRole.entities.PushDevice.create(device);
+      return reply({ saved: true, device_id: created.id });
+    }
+
+    // The user turned alerts off on this device.
+    if (action === 'unsubscribe') {
+      const endpoint = String(body.endpoint || '').trim();
+      if (!endpoint) return reply({ error: 'endpoint is required' }, 400);
+      await base44.asServiceRole.entities.PushDevice.updateMany({ endpoint }, { $set: { active: false } });
+      return reply({ saved: true });
+    }
 
     const title = String(body.title || '').trim();
     const content = String(body.content || '').trim();
@@ -21,8 +83,8 @@ export default async function (req) {
       return reply({ error: 'title and content are required' }, 400);
     }
 
-    // The launch workflow calls this with the platform's own credentials and no
-    // app-user session; a signed-in caller must be an admin.
+    // The launch workflow calls this with the platform's own credentials; a
+    // signed-in caller must be an admin.
     const user = await base44.auth
       .me()
       .catch((error) => (error.status === 401 ? null : Promise.reject(error)));
@@ -30,38 +92,62 @@ export default async function (req) {
       return reply({ error: 'Forbidden' }, 403);
     }
 
-    const users = await base44.asServiceRole.entities.User.list();
-    const recipients = (users || []).map((u) => u && u.id).filter(Boolean);
+    const keys = await vapidKeys(base44);
+    webpush.setVapidDetails(SUBJECT, keys.public_key, keys.private_key);
 
-    const alert = { title, content };
-    if (body.action_label) alert.action_label = String(body.action_label);
-    if (body.action_url) alert.action_url = String(body.action_url);
+    const query = body.test && body.endpoint ? { endpoint: String(body.endpoint) } : { active: true };
+    const page = await base44.asServiceRole.entities.PushDevice.filter(query, { sort: '-created_date', limit: 200 });
+    const devices = (page?.items || []).slice(0, body.test ? 1 : 200);
+
+    if (devices.length === 0) {
+      return reply({ recipients: 0, sent: 0, failed: 0, errors: [], note: 'No device has accepted alerts yet' });
+    }
+
+    const payload = JSON.stringify({
+      title,
+      body: content,
+      url: body.action_url ? String(body.action_url) : '/',
+      icon: ICON,
+    });
 
     let sent = 0;
     const failures = [];
+    const dead = [];
 
-    for (let i = 0; i < recipients.length; i += BATCH) {
-      const batch = recipients.slice(i, i + BATCH);
+    for (let i = 0; i < devices.length; i += BATCH) {
+      const batch = devices.slice(i, i + BATCH);
       const results = await Promise.allSettled(
-        batch.map((user_id) =>
-          base44.asServiceRole.integrations.Core.SendPushNotification({ user_id, ...alert })
+        batch.map((device) =>
+          webpush.sendNotification(
+            { endpoint: device.endpoint, keys: { p256dh: device.p256dh, auth: device.auth } },
+            payload,
+            { TTL: 86400, urgency: 'high' }
+          )
         )
       );
       results.forEach((result, index) => {
+        const device = batch[index];
         if (result.status === 'fulfilled') {
           sent += 1;
         } else {
+          const status = result.reason?.statusCode;
+          // A phone that uninstalled or revoked the subscription is switched off.
+          if (status === 404 || status === 410) dead.push(device.id);
           failures.push({
-            user_id: batch[index],
+            device_id: device.id,
+            status: status || null,
             error: result.reason?.message || String(result.reason),
           });
         }
       });
     }
 
-    // A failed device is reported, not thrown: the launch itself already succeeded.
+    if (dead.length) {
+      await base44.asServiceRole.entities.PushDevice.updateMany({ id: { $in: dead } }, { $set: { active: false } });
+    }
+
     return reply({
-      recipients: recipients.length,
+      recipients: devices.length,
       sent,
       failed: failures.length,
       errors: failures.slice(0, 3),
