@@ -1,6 +1,7 @@
 // Phone alerts: the browser asks the user, and the accepted device is saved on
 // the server so alerts go only to phones that said yes.
 import { base44 } from '@/api/base44Client';
+import { getProof } from '@/lib/walletProof';
 
 const SW_URL = '/push-sw.js';
 
@@ -41,6 +42,8 @@ export async function currentSubscription() {
 
 export async function enablePush(walletAddress) {
   if (!pushSupported()) throw new Error('This browser cannot receive alerts.');
+  // The phone is saved for a wallet, so a wallet has to be connected and sign.
+  if (!walletAddress) throw new Error('Connect a wallet to turn on alerts.');
 
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') {
@@ -68,11 +71,13 @@ export async function enablePush(walletAddress) {
   }
 
   const json = sub.toJSON();
+  const proof = await getProof(walletAddress, 'push');
   const saved = await base44.functions.invoke('pushNotify', {
     action: 'subscribe',
     subscription: { endpoint: json.endpoint, keys: json.keys },
-    wallet_address: walletAddress || '',
+    wallet_address: walletAddress,
     user_agent: navigator.userAgent,
+    proof,
   });
   if (saved.data?.error) throw new Error(saved.data.error);
 
@@ -80,10 +85,24 @@ export async function enablePush(walletAddress) {
 }
 
 // Turning alerts off stops the server targeting this phone, then drops the
-// browser subscription.
-export async function disablePush() {
+// browser subscription. The server needs the wallet's proof to switch its own
+// record off; the browser subscription is dropped either way, so alerts stop on
+// this phone even if the signature is declined.
+export async function disablePush(walletAddress) {
   const sub = await currentSubscription();
   if (!sub) return;
-  await base44.functions.invoke('pushNotify', { action: 'unsubscribe', endpoint: sub.endpoint });
+  if (walletAddress) {
+    const proof = await getProof(walletAddress, 'push').catch(() => null);
+    if (proof) {
+      await base44.functions
+        .invoke('pushNotify', {
+          action: 'unsubscribe',
+          endpoint: sub.endpoint,
+          wallet_address: walletAddress,
+          proof,
+        })
+        .catch(() => null);
+    }
+  }
   await sub.unsubscribe();
 }

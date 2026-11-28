@@ -9,6 +9,11 @@ ORG_DESCRIPTION="Stellar Pump — launch and trade memecoins and NFT collections
 ORG_KEYWORDS="stellar, memecoin, nft, launchpad, xlm, dex"
 
 [[CURRENCIES]]
+code="OOPS"
+issuer="GDP5LJMA5L76TZZ33VRKAUNXNU6WRDAMJLIN4HMQUHAAHANFTYOHX4PO"
+name="OOPS"
+
+[[CURRENCIES]]
 code="GBLN"
 issuer="GDF4KJWCEGPOERIZWTTYJH4YV6OVF4CQF2GH3CODNOOTC73GDPBHBFDA"
 name="SOROBAN GOBLIN"

@@ -23,8 +23,27 @@ const MAX_CREDITS = 100;
 // One inviter can only earn so many times: a wallet that can invite without limit
 // is the shape of a drain on the payout pool.
 const MAX_INVITES_PER_REFERRER = 20;
+// A per-referrer cap is only as strong as the referrer list, which a caller can
+// rotate through wallets it made itself. This ceiling is app-wide: whatever
+// identity a caller invents, no more than this leaves the payout pool per day.
+const MAX_INVITER_CREDITS_PER_DAY = 12;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 const reply = (body, status = 200) => Response.json(body, { status });
+
+// The X account a profile claims, read the way the faucet reads it. A profile row
+// is free to create, so the handle — the app's identity signal for payouts — is
+// what makes an invitation real, and one handle can earn only once.
+function xHandleOf(profile) {
+  const clean = String(profile?.x_handle || '')
+    .trim()
+    .replace(/^https?:\/\/(www\.)?(x|twitter)\.com\//i, '')
+    .replace(/[?#].*$/, '')
+    .replace(/\/+$/, '')
+    .replace(/^@+/, '')
+    .trim();
+  return /^[A-Za-z0-9_]{1,15}$/.test(clean) ? clean.toLowerCase() : '';
+}
 
 // Wallet-signed rewards: this endpoint has no app-user session to scope by, so the
 // credits are read and written with the service role and are the only authority
@@ -130,9 +149,25 @@ export default async function (req) {
       const completed = Boolean(profile && String(profile.display_name || '').trim());
       if (!completed) return reply({ invited: true, completed: false, credited: 0 });
 
+      // A name alone is not a person: profile rows are free to create, so the
+      // wallet must also carry the X account the faucet already treats as its
+      // identity signal, and that handle can earn only once.
+      const handle = xHandleOf(profile);
+      if (!handle) return reply({ invited: true, completed: true, credited: 0, x_required: true });
+      const handleUsed = await referralsApi.count({ invitee_handle: handle, verified: true });
+      if (Number(handleUsed) > 0) return reply({ invited: true, completed: true, credited: 0 });
+
       // One invitation, one credit for each side — however often this runs.
       const already = await rewardsApi.filter({ referred_wallet: address, side: 'invitee' }, { limit: 1 });
       if (already?.items?.length) return reply({ invited: true, completed: true, credited: 0 });
+
+      // The app shares one daily ceiling on inviter credits, so rotating
+      // referrer wallets cannot reopen the pool.
+      const since = new Date(Date.now() - DAY_MS).toISOString();
+      const creditedToday = await rewardsApi.count({ side: 'inviter', created_date: { $gte: since } });
+      if (Number(creditedToday) >= MAX_INVITER_CREDITS_PER_DAY) {
+        return reply({ invited: true, completed: true, credited: 0, capped: true });
+      }
 
       const price = await plunchPrice(server);
       if (!(price > 0)) {
@@ -159,7 +194,9 @@ export default async function (req) {
         };
         await rewardsApi.create({ ...base, wallet_address: invitation.referrer_wallet, side: 'inviter' });
         await rewardsApi.create({ ...base, wallet_address: address, side: 'invitee' });
-        if (!invitation.verified) await referralsApi.update(invitation.id, { verified: true });
+        if (!invitation.verified) {
+          await referralsApi.update(invitation.id, { verified: true, invitee_handle: handle });
+        }
         credited = amount;
         break;
       }

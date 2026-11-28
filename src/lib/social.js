@@ -32,6 +32,14 @@ export async function followersOf(wallet) {
   return (list || []).map((f) => f.from_wallet);
 }
 
+// The row is shown to another member, so only a path inside this app is stored:
+// a scheme or another host is dropped instead of becoming a clickable link.
+function inAppPath(href) {
+  const value = String(href || '').trim();
+  if (!value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) return '';
+  return value.slice(0, 200);
+}
+
 // A notification is a courtesy, never a reason to fail the action behind it.
 export async function notify({ wallet, actor, type, text, href }) {
   if (!wallet || wallet === actor) return null;
@@ -40,8 +48,8 @@ export async function notify({ wallet, actor, type, text, href }) {
       wallet_address: wallet,
       type,
       actor_wallet: actor,
-      text,
-      href: href || '',
+      text: String(text || '').slice(0, 200),
+      href: inAppPath(href),
     });
   } catch {
     return null;

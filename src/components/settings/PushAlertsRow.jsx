@@ -44,7 +44,7 @@ export default function PushAlertsRow() {
     setError('');
     try {
       if (on) {
-        await disablePush();
+        await disablePush(wallet?.address);
         setState('off');
       } else {
         await enablePush(wallet?.address);

@@ -5,6 +5,15 @@ import { notificationAge } from '@/lib/notifications';
 
 const ICON = { follow: '👤', message: '💬', team: '🤝' };
 
+// Rows are written by other members, so a link is followed only when it points
+// inside this app. A scheme (javascript:, https:) or a protocol-relative //host
+// is not a path: the row renders as plain text instead of a link.
+function inAppPath(href) {
+  const value = String(href || '').trim();
+  if (!value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) return '';
+  return value;
+}
+
 // What happened to this wallet: a new follower, a message waiting, a teammate.
 export default function ActivityRow({ item }) {
   const at = new Date(item.created_date).getTime();
@@ -29,9 +38,10 @@ export default function ActivityRow({ item }) {
     </div>
   );
 
-  if (!item.href) return body;
+  const path = inAppPath(item.href);
+  if (!path) return body;
   return (
-    <Link to={item.href} className="block transition duration-200 active:opacity-80">
+    <Link to={path} className="block transition duration-200 active:opacity-80">
       {body}
     </Link>
   );

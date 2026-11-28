@@ -15,6 +15,9 @@
     "verified": {
       "type": "boolean",
       "default": false
+    },
+    "invitee_handle": {
+      "type": "string"
     }
   },
   "required": [

@@ -5,6 +5,7 @@
 // workflow right after a new token is listed, and by admins for a test alert.
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import webpush from 'npm:web-push@3.6.7';
+import { proofIsValid } from '../../shared/walletProof.ts';
 
 // A Worker holds six connections at once, so sends go out in small batches.
 const BATCH = 6;
@@ -49,6 +50,14 @@ export default async function (req) {
         return reply({ error: 'A valid push subscription is required' }, 400);
       }
 
+      // A device is saved for the wallet that owns it, so the wallet must prove it
+      // is held by the caller: otherwise anyone could register a phone, attribute
+      // it to another wallet, or overwrite a saved subscription's keys.
+      const wallet = String(body.wallet_address || '').trim();
+      if (!proofIsValid(wallet, body.proof, 'push')) {
+        return reply({ error: 'Connect a wallet and sign to turn on alerts.' }, 401);
+      }
+
       const device = {
         endpoint: endpoint.slice(0, 1000),
         p256dh,
@@ -56,12 +65,16 @@ export default async function (req) {
         active: true,
         accepted_at: new Date().toISOString(),
         user_agent: String(body.user_agent || '').slice(0, 300),
-        wallet_address: String(body.wallet_address || '').slice(0, 100),
+        wallet_address: wallet.slice(0, 100),
       };
 
       const page = await base44.asServiceRole.entities.PushDevice.filter({ endpoint: device.endpoint }, { limit: 1 });
       const existing = page?.items?.[0];
       if (existing) {
+        // Refreshing a device is the business of the wallet it was saved for.
+        if (existing.wallet_address && existing.wallet_address !== wallet) {
+          return reply({ error: 'This device is registered to another wallet.' }, 403);
+        }
         await base44.asServiceRole.entities.PushDevice.update(existing.id, device);
         return reply({ saved: true, device_id: existing.id });
       }
@@ -73,7 +86,16 @@ export default async function (req) {
     if (action === 'unsubscribe') {
       const endpoint = String(body.endpoint || '').trim();
       if (!endpoint) return reply({ error: 'endpoint is required' }, 400);
-      await base44.asServiceRole.entities.PushDevice.updateMany({ endpoint }, { $set: { active: false } });
+      // Turning a device off speaks for its wallet, so it is signed like turning
+      // it on, and only that wallet's own device is switched off.
+      const wallet = String(body.wallet_address || '').trim();
+      if (!proofIsValid(wallet, body.proof, 'push')) {
+        return reply({ error: 'Connect a wallet and sign to turn off alerts.' }, 401);
+      }
+      await base44.asServiceRole.entities.PushDevice.updateMany(
+        { endpoint, wallet_address: wallet },
+        { $set: { active: false } }
+      );
       return reply({ saved: true });
     }
 
