@@ -24,7 +24,6 @@ import { resolveProfile } from '@/lib/profiles';
 import DailyPlunchClaim from '@/components/plunch/DailyPlunchClaim';
 import { useRefreshTick, refreshApp } from '@/lib/appRefresh';
 import DonateButton from '@/components/donate/DonateButton';
-import NotificationPrompt from '@/components/push/NotificationPrompt';
 import TelegramCard from '@/components/community/TelegramCard';
 
 const MODES = [
@@ -207,9 +206,6 @@ export default function Home() {
       )}
       <div className="px-3.5 py-3">
         <DonateButton />
-      </div>
-      <div className="px-3.5 pb-3">
-        <NotificationPrompt />
       </div>
       {mode === 'nft' ? (
         <NftDropList />

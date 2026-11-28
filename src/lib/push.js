@@ -78,3 +78,12 @@ export async function enablePush(walletAddress) {
 
   return sub;
 }
+
+// Turning alerts off stops the server targeting this phone, then drops the
+// browser subscription.
+export async function disablePush() {
+  const sub = await currentSubscription();
+  if (!sub) return;
+  await base44.functions.invoke('pushNotify', { action: 'unsubscribe', endpoint: sub.endpoint });
+  await sub.unsubscribe();
+}

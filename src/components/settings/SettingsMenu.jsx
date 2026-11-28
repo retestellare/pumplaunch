@@ -3,6 +3,7 @@ import { User, Wallet, Gift, Inbox, Users } from 'lucide-react';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import SettingsRow from '@/components/settings/SettingsRow';
 import NotificationToggle from '@/components/settings/NotificationToggle';
+import PushAlertsRow from '@/components/settings/PushAlertsRow';
 import ProfileEditor from '@/components/ProfileEditor';
 import Avatar from '@/components/Avatar';
 import { useWallet } from '@/lib/wallet';
@@ -89,6 +90,7 @@ export default function SettingsMenu({ open, onOpenChange, profile, onProfileSav
                 />
               )}
               <NotificationToggle />
+              <PushAlertsRow />
             </div>
           </div>
         </SheetContent>
