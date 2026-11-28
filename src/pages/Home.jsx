@@ -23,6 +23,7 @@ import NotificationBell from '@/components/notifications/NotificationBell';
 import { resolveProfile } from '@/lib/profiles';
 import DailyPlunchClaim from '@/components/plunch/DailyPlunchClaim';
 import { useRefreshTick, refreshApp } from '@/lib/appRefresh';
+import DonateButton from '@/components/donate/DonateButton';
 
 const MODES = [
   { key: 'coins', label: '🐸 Memecoins' },
@@ -202,6 +203,9 @@ export default function Home() {
           <DailyPlunchClaim />
         </div>
       )}
+      <div className="px-3.5 py-3">
+        <DonateButton />
+      </div>
       {mode === 'nft' ? (
         <NftDropList />
       ) : loading ? (

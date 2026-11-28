@@ -9,6 +9,62 @@ ORG_DESCRIPTION="Stellar Pump — launch and trade memecoins and NFT collections
 ORG_KEYWORDS="stellar, memecoin, nft, launchpad, xlm, dex"
 
 [[CURRENCIES]]
+code="WSIG"
+issuer="GAUOI3HBRNE7RXV3N3LYBWOCSTYXBSM3K3VMH3GD5CVS47SW4LEO42R4"
+name="WHALE SIGNAL"
+desc="Whale Signal (WSIG) is a community-driven meme token on the Stellar Network built around the cult of tracking big SDEX whales, reading order-book ripples, and staying locked into the sonar crew while weak hands panic-chase every fakeout. Framed around meme lore and an experimental \"Sonar-Telemetry\" simulator that displays resonance tiers and simulated whale-activity alerts for wallets holding WSIG, the token has a strict maximum supply of 1,000,000 WSIG with permanently locked (blackholed) issuer keys so no extra supply can ever be minted. 50% of the total supply (500,000 WSIG) is allocated to a long-term holder airdrop distributed across 4 unannounced on-chain snapshots over a 120-day epoch: non-custodial Stellar wallets that maintain a continuous, non-selling balance across all snapshot checkpoints qualify for the distribution pool, whereas addresses that sell between checkpoints are disqualified from that drop. (Experimental meme & telemetry token; no guaranteed financial return, yield, or investment promise.)"
+image="https://base44.app/api/apps/6aa9bbacb0994d71286ed596/files/mp/public/6aa9bbacb0994d71286ed596/9475a4736df1a59a33215a4703a3eacc_WHALESIGNAL.jpg"
+
+[[CURRENCIES]]
+code="REAP"
+issuer="GBX53QCGA5ZARYV65QNLINLTERYEUPKPG2QV537OGQFEUUO3P4ITXZAD"
+name="PAPERHANDS REAPER"
+desc="Paperhands Reaper (REAP) is the unofficial mascot and panic-index meme coin of the Stellar DEX—built for traders who sip coffee through red candles while weak hands smash the sell button at the bottom. While framed around meme lore and an experimental \"Nerve-Scanner\" telemetry check that tags wallets by holding resilience and simulated SDEX sentiment alerts, REAP is capped at a strict 1,000,000 supply with blackholed issuer keys so nobody can print extra bags. 50% of the total supply (500,000 REAP) is earmarked for long-term holders via 4 unannounced on-chain snapshots across a 120-day cycle: wallets that hold continuously without selling between checkpoints stay eligible for the airdrop pool, while paperhands who dump mid-epoch get cut from the drop. (Community meme & experimental telemetry token; no financial promises, guaranteed rewards, or investment advice.)"
+image="https://base44.app/api/apps/6aa9bbacb0994d71286ed596/files/mp/public/6aa9bbacb0994d71286ed596/9f3f90707c4b1ed844b5e6aa35bd7e2f_Gemini_Generated_Image_4xz01x4xz01x4xz0.jpg"
+
+[[CURRENCIES]]
+code="NOMAD"
+issuer="GAZC7HYRLCXYREOSKRSYUBPSSPX2E3LR6VKQRVHBJUMLAH34F5JJYILK"
+name="STELLAR NOMAD"
+desc="Stellar Nomad ($NOMAD) is an experimental, hyper-deflationary utility asset engineered to act as a liquidity beacon within the burgeoning Stellar-EVM interoperability layer. As Stellar expands its bridges to external networks, $NOMAD is designed to function as a gas-optimized settlement marker for cross-chain path payments, ensuring minimum slippage during high-velocity asset transfers. Only 1,000,000 tokens have been minted on the Stellar network, with issuer keys permanently locked (Blackhole) to guarantee absolute scarcity. The core mission of $NOMAD is to incentivize long-term network participation and cross-chain liquidity provision. To achieve this, 500,000 $NOMAD (50% of total supply) are allocated for a year-long distribution event to loyal holders. 500,000 NOMAD holder airdrop distributed across four monthly Hold & Streak waves (125,000 NOMAD per wave) for wallets holding at least the minimum threshold with growing streak multipliers for uninterrupted holding and no lockups."
+image="https://base44.app/api/apps/6aa9bbacb0994d71286ed596/files/mp/public/6aa9bbacb0994d71286ed596/8d59ff76a_Gemini_Generated_Image_4qmbwp4qmbwp4qmb.jpg"
+
+[[CURRENCIES]]
+code="QSHLD"
+issuer="GBQVCOKQR5LVLD54F66GV7K6WSIYA4A3CDUGJY4L2P4ZM5WR4XEPC32S"
+name="QUANTUM SHIELD"
+desc="Quantum Shield ($QSHLD) is an experimental, limited-supply cryptographic utility asset native to the Stellar Network. It is designed as a Proof-of-Concept (PoC) token to simulate post-quantum security consensus mechanisms within the Soroban smart contract environment. In a future threatened by quantum computing, $QSHLD serves as a digital 'shielding' marker. Total Supply is strictly capped at 1,000,000 QSHLD. The issuing account’s master and rotating keys have been permanently revoked (Blackhole), ensuring zero inflation and provable scarcity. 50% of the supply was initially seeded into the Stellar DEX liquidity pools; the remaining 50% is reserved exclusively for the Quantum Security Initiative (QSI) Airdrop. To foster a resilient long-term community, the QSI Airdrop rewards addresses that actively participate in locking their liquidity to simulate network defense. Eligibility: To be eligible, a Stellar wallet must establish a Trustline for $QSHLD and hold a minimum balance (Threshold TBD, e.g., 100 QSHLD) continuously for 90 days. Snapshot Mechanism: The protocol will utilize decentralized network time-locks. Wallets that maintain the required balance without selling for the full 90-day epoch will be automatically flagged by the Soroban oracle as \"Secured Nodes.\" Airdrop Distribution: At the end of the 90-day epoch, the reserved 500,000 $QSHLD will be distributed pro-rata (proportionally) only to the \"Secured Nodes.\""
+image="https://base44.app/api/apps/6aa9bbacb0994d71286ed596/files/mp/public/6aa9bbacb0994d71286ed596/28ff150ac_s_490997612-gs_7-is_25-u_0-oi_0-m_stable-diffusion-3-A_professional_ultra-modern_cryptocurrency_logo_for__Quantum_Shield_QSHLD__The_central_icon_is_.jpeg"
+
+[[CURRENCIES]]
+code="TUSTY"
+issuer="GA2ADXCPU47OH5T7CHTVL4A6SZNY2Q3R3NKIKS6BRHFXF6PSTZEJQLVG"
+name="THE CUSTODY"
+desc="The Custody ($TUSTY) is an experimental settlement-layer marker designed to benchmark high-assurance Real-World Asset (RWA) vault synchronization and cross-border liquidity finality on the Stellar Network. Initially deployed within an isolated sandbox environment to test institutional custody telemetry, a finite, non-mintable tranche of $TUSTY became publicly accessible on the Stellar Decentralized Exchange (SDEX) following an automated node-mirroring desynchronization. Built with a primary focus on rewarding long-term conviction, $TUSTY features a built-in automated distribution model. The telemetry engine executes three unannounced on-chain snapshots over a 30-day epoch. Wallets maintaining uninterrupted, long-term custody of $TUSTY across all checkpoints automatically qualify for the genesis distribution of $TUSTY-G (Governance & Priority Settlement Pass), linking holders directly to forthcoming institutional gateway modules."
+image="https://base44.app/api/apps/6aa9bbacb0994d71286ed596/files/mp/public/6aa9bbacb0994d71286ed596/80678d3cc_Gemini_Generated_Image_z9dj8dz9dj8dz9dj.jpg"
+
+[[CURRENCIES]]
+code="DRAGO"
+issuer="GBRVZF3CXGLDAIUGGYBYMU6QBPYFDH5462KIP4CSU5NC3IFVM6H2KVZI"
+name="Lumenor"
+desc="DRAGO lumenor,It's not just a cryptocurrency: it's a state of financial zen. 🧘‍♂️🐉 ​As the market oscillates between FOMO and panic, this dragon floats in perfect balance between the pump sun and the HODL moon. Bring awareness (and hopefully some green candles) to your portfolio, reminding you to breathe even when the chart is rollercoastering. ​Breathe, HODL, and let the dragon guide you to wisdom (and the moon). 🚀"
+image="https://base44.app/api/apps/6aa9bbacb0994d71286ed596/files/mp/public/6aa9bbacb0994d71286ed596/fc1df604d_34960.jpg"
+
+[[CURRENCIES]]
+code="ZERONODE"
+issuer="GA2V7E7TO7P5PLTDPJWWD2T4QO2NFESJ2LO636ACXLLEXZZOKUPLX7BQ"
+name="ZNODE"
+desc="Zero-Node ($ZNODE) is a silent utility asset engineered to route and balance latent computational power across a trustless network of decentralized AI nodes. By leveraging the high-throughput capabilities of the Stellar network, ZNODE acts as an asynchronous verification marker for zero-knowledge (ZK) compute proofs and proxy-routing requests. It ensures that micro-payments for hidden inference workloads execute with zero perceptible latency."
+image="https://base44.app/api/apps/6aa9bbacb0994d71286ed596/files/mp/public/6aa9bbacb0994d71286ed596/f3a900b88_Gemini_Generated_Image_thggqcthggqcthgg.jpg"
+
+[[CURRENCIES]]
+code="XROUTE"
+issuer="GC5OF3XXYPGIPTOT3CDEZSFUAC6MEXX4MBA5YISXGDH6UGQE46DX2ICC"
+name="XROUTE"
+desc="XROUTE is an experimental liquidity balancing asset native to the Stellar Network. It is designed to act as an automated, non-custodial intermediary for multi-hop path payments between fragmented liquidity pools on the Stellar Decentralized Exchange (SDEX). The asset optimizes trade execution by dynamically absorbing and releasing temporary capital mismatch during high-frequency arbitrage cycles executed by closed-source quantitative models. Due to a configuration anomaly in an experimental Soroban smart contract, a finite portion of the XROUTE supply has been bridged to the public DEX."
+image="https://base44.app/api/apps/6aa9bbacb0994d71286ed596/files/mp/public/6aa9bbacb0994d71286ed596/ba2e933a5_Gemini_Generated_Image_hzf4ewhzf4ewhzf401.jpg"
+
+[[CURRENCIES]]
 code="QTCM"
 issuer="GBXZ7KXO3W6PQLV5FTEJYH6TDFYIJKVMVX3YX7PR7KULY6ARE6Y2RBIP"
 name="Qunantum"
@@ -132,6 +188,26 @@ issuer="GBUPZWBBUTFDICDX5KRBPBOC3ISWCEQ6NVHFOV2MY6JQGNQJYVQRGJMA"
 name="Roket"
 desc="Rocket meme launch"
 image="https://base44.app/api/apps/6aa9bbacb0994d71286ed596/files/mp/public/6aa9bbacb0994d71286ed596/803b1f1bf_29525.png"
+
+[[CURRENCIES]]
+code="NOMADWAY"
+issuer="GDXU363FTBBQ4MQM34EBPNHIC5OPLMDPETVI24RWI73M4HPY5MPLBCFE"
+name="Nomad Wayfinders"
+desc="A limited collection of 1,000 utility NFTs built around the Stellar Nomad ($NOMAD) ecosystem and the Stellar-EVM interoperability layer. Representing beacon navigators across four rarity tiers that pair with $NOMAD holdings to boost weights across the four-wave Hold & Streak airdrop distribution (500,000 $NOMAD total; 125,000$NOMAD per wave) with no lockups: Drifter (550) for entry participants and broad community holders; Pathfinder (280) for consistent holders and active cross-chain participants; Bridgekeeper (120) for higher-threshold holders and liquidity supporters; and Beacon Sovereign (50) for top-tier supporters, long-streak holders, and key ecosystem contributors."
+image="https://base44.app/api/apps/6aa9bbacb0994d71286ed596/files/mp/public/6aa9bbacb0994d71286ed596/37a328527beca220a0960804249c8562_01-1.png"
+display_decimals=0
+fixed_number=1000
+anchor_asset_type="nft"
+
+[[CURRENCIES]]
+code="XROUTE"
+issuer="GCVFM2ZE2JT2DV4DIVLXLBYOEQQHD7USFXUWRTGY7MZ3VC57IAHDH7BQ"
+name="XROUTE Terminal Nodes"
+desc="XROUTE Terminal Nodes represent a strictly limited, sovereign collection of 10000 cryptographic access keys engineered exclusively for the hidden architecture of the XROUTE protocol. While liquid XROUTE tokens serve as the underlying capital and fuel for high-frequency path routing, each individual XROUTE NFT functions as an indivisible hardware-grade telemetry pass. Activating and holding this key within your Stellar non-custodial wallet binds your address directly to the protocol's dark-pool simulation loop—exponentially amplifying your Routing Alpha Score (RAS). Higher node tiers unlock weighted multipliers for multi-epoch airdrop distributions, raw telemetry access, and priority gateway privileges. The token moves the volume; the Node unlocks the route. Once the genesis supply is fully claimed, no further keys will ever be minted."
+image="https://base44.app/api/apps/6aa9bbacb0994d71286ed596/files/mp/public/6aa9bbacb0994d71286ed596/f76a2e9b0_Gemini_Generated_Image_hzf4ewhzf4ewhzf401.jpg"
+display_decimals=0
+fixed_number=10000
+anchor_asset_type="nft"
 
 [[CURRENCIES]]
 code="ORACOLO"
