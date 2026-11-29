@@ -6,6 +6,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { refreshApp } from '@/lib/appRefresh';
 import { donationShare, sharePayload } from '@/lib/share';
 import { DONATION_ADDRESS, DONATION_PRESETS, sendDonation } from '@/lib/donate';
+import DonorList from '@/components/donate/DonorList';
 
 export default function DonateSheet({ open, onOpenChange }) {
   const { wallet, connect, connecting } = useWallet();
@@ -36,7 +37,10 @@ export default function DonateSheet({ open, onOpenChange }) {
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="bg-[#0a0b0d] border-white/5 p-0">
+      <SheetContent
+        side="bottom"
+        className="bg-[#0a0b0d] border-white/5 p-0 max-h-[88vh] overflow-y-auto overscroll-contain"
+      >
         <SheetTitle className="sr-only">Donate</SheetTitle>
         <div className="p-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-3.5">
           <div className="flex items-center gap-2">
@@ -133,6 +137,7 @@ export default function DonateSheet({ open, onOpenChange }) {
               )}
             </>
           )}
+          <DonorList refreshToken={hash} />
         </div>
       </SheetContent>
     </Sheet>

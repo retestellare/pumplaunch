@@ -40,3 +40,38 @@ export async function sendDonation(walletAddress, amount) {
 
   return signAndSubmit(tx);
 }
+
+const HORIZON_URL = 'https://horizon.stellar.org';
+
+// The donor wall reads straight from the chain: every XLM payment the project
+// address received, newest first, so no entry can be faked.
+export async function fetchDonations(limit = 40) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetch(
+      `${HORIZON_URL}/accounts/${DONATION_ADDRESS}/payments?order=desc&limit=200`,
+      { signal: controller.signal }
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    return (data?._embedded?.records || [])
+      .filter(
+        (r) =>
+          (r.type === 'payment' && r.asset_type === 'native' && r.to === DONATION_ADDRESS) ||
+          (r.type === 'create_account' && r.account === DONATION_ADDRESS)
+      )
+      .map((r) => ({
+        id: r.id,
+        from: r.from || r.funder,
+        amount: Number(r.amount ?? r.starting_balance),
+        at: r.created_at,
+        tx: r.transaction_hash,
+      }))
+      .slice(0, limit);
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
