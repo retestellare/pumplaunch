@@ -11,6 +11,15 @@
     "description": {
       "type": "string"
     },
+    "website_url": {
+      "type": "string"
+    },
+    "telegram_url": {
+      "type": "string"
+    },
+    "x_url": {
+      "type": "string"
+    },
     "image_url": {
       "type": "string"
     },

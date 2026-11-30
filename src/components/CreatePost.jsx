@@ -6,12 +6,12 @@ import { X, ImagePlus } from 'lucide-react';
 
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 
-export default function CreatePost({ onDone, post = null }) {
+export default function CreatePost({ onDone, post = null, defaultTokenSymbol = '' }) {
   const isEdit = !!post;
   const { wallet } = useWallet();
   const { toast } = useToast();
   const [content, setContent] = useState(post?.content || '');
-  const [tokenSymbol, setTokenSymbol] = useState(post?.token_symbol || '');
+  const [tokenSymbol, setTokenSymbol] = useState(post?.token_symbol || defaultTokenSymbol || '');
   const [position, setPosition] = useState(post?.position_size ? String(post.position_size) : '');
   const [pnl, setPnl] = useState(post?.pnl ? String(post.pnl) : '');
   const [imageFile, setImageFile] = useState(null);

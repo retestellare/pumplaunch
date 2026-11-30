@@ -40,11 +40,14 @@ function fmtAmount(n) {
   return v.toLocaleString(undefined, { maximumFractionDigits: 4 });
 }
 
-export function tokenShare({ token, price, change24h }) {
+export function tokenShare({ token, price, change24h, badges = [] }) {
   const stats = [fmtPrice(price), fmtPct(change24h) && `${fmtPct(change24h)} in 24h`].filter(Boolean).join(' · ');
+  // The badges a token has earned ride along with the share, so the post shows
+  // why the token stands out before anyone opens the link.
+  const earned = badges.slice(0, 3).join(' · ');
   return {
     title: `$${token.symbol} on ${APP_NAME}`,
-    text: `${token.name}${stats ? ` — ${stats}` : ''}. Trade $${token.symbol} on the Stellar DEX.`,
+    text: `${token.name}${stats ? ` — ${stats}` : ''}${earned ? ` · ${earned}` : ''}. Trade $${token.symbol} on the Stellar DEX.`,
     url: tokenShareUrl(token),
   };
 }

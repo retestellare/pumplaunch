@@ -10,16 +10,22 @@ import OpenOrders from '@/components/OpenOrders';
 import { formatOnChainTrades, priceFills } from '@/lib/stellar';
 import { fetchTokenMarket, fetchOtherPools, ROUTE_LABEL } from '@/lib/market';
 import SeedPoolPanel from '@/components/SeedPoolPanel';
-import TokenInfoCards from '@/components/TokenInfoCards';
-import LockedLiquidityCard from '@/components/token/LockedLiquidityCard';
-import TimelockStatusCard from '@/components/token/TimelockStatusCard';
-import HoldersSheet from '@/components/token/HoldersSheet';
 import PoolBadge from '@/components/PoolBadge';
+import BadgeChips from '@/components/token/BadgeChips';
+import TokenTabs from '@/components/token/TokenTabs';
+import AboutTab from '@/components/token/AboutTab';
+import PairsTab from '@/components/token/PairsTab';
+import HoldersTab from '@/components/token/HoldersTab';
+import CalloutsTab from '@/components/token/CalloutsTab';
+import LiquidityProgressTab from '@/components/token/LiquidityProgressTab';
 import ShareButton from '@/components/ShareButton';
 import TokenOgPreview from '@/components/TokenOgPreview';
 import { tokenShare } from '@/lib/share';
 import { ensureOgCard } from '@/lib/ogImage';
 import { formatXlmPrice } from '@/lib/price';
+import { tokenBadges, earnedBadgeLabels } from '@/lib/tokenBadges';
+import { useWallet } from '@/lib/wallet';
+import { isAdminWallet } from '@/lib/admin';
 
 function fmtXlm(n, d = 2) {
   if (n == null || isNaN(n)) return '—';
@@ -37,7 +43,8 @@ export default function TokenDetail() {
   const [xlmPerUsdc, setXlmPerUsdc] = useState(0);
   const [ordersKey, setOrdersKey] = useState(0);
   const [ogCard, setOgCard] = useState(null);
-  const [holdersOpen, setHoldersOpen] = useState(false);
+  const [tab, setTab] = useState('about');
+  const { wallet } = useWallet();
 
   const load = async () => {
     const t = await base44.entities.Token.get(id);
@@ -95,6 +102,10 @@ export default function TokenDetail() {
   const marketCap = price != null ? price * (token.supply || 0) : null;
   // One pass of the fills feeds the candles and the trade list below.
   const fills = priceFills(stats?.trades || [], token.asset_code, token.issuer, xlmPerUsdc);
+  // Badges and progress come from pooled liquidity, holders and volume only, so
+  // they always match what the chain reports.
+  const badges = tokenBadges({ token, market, stats, xlmPerUsdc });
+  const canEdit = !!wallet?.address && (wallet.address === token.creator || isAdminWallet(wallet.address));
 
   return (
     <div className="min-h-screen bg-[#0a0b0d] text-white max-w-lg mx-auto pb-[calc(5rem+env(safe-area-inset-bottom))]">
@@ -111,7 +122,7 @@ export default function TokenDetail() {
           <ShareButton
             variant="icon"
             className="ml-auto"
-            payload={tokenShare({ token, price, change24h })}
+            payload={tokenShare({ token, price, change24h, badges: earnedBadgeLabels(badges) })}
             imageFile={ogCard?.file}
           />
         </div>
@@ -153,7 +164,7 @@ export default function TokenDetail() {
               label: 'Holders',
               value: holders != null ? holders : '—',
               // The holder count opens the wallet-by-wallet breakdown.
-              onClick: token.asset_code && token.issuer ? () => setHoldersOpen(true) : null,
+              onClick: token.asset_code && token.issuer ? () => setTab('holders') : null,
             },
             { label: 'Vol 24h', value: fmtXlm(volume24h) },
           ].map((s) => {
@@ -177,6 +188,25 @@ export default function TokenDetail() {
           })}
         </div>
 
+        <BadgeChips badges={badges} className="px-1" />
+
+        <TokenTabs value={tab} onChange={setTab} />
+
+        {tab === 'about' && (
+          <AboutTab
+            token={token}
+            market={market}
+            canEdit={canEdit}
+            onSaved={(links) => setToken((t) => ({ ...t, ...links }))}
+          />
+        )}
+        {tab === 'pairs' && <PairsTab token={token} market={market} />}
+        {tab === 'holders' && <HoldersTab token={token} />}
+        {tab === 'callouts' && <CalloutsTab token={token} />}
+        {tab === 'liquidity' && (
+          <LiquidityProgressTab token={token} market={market} stats={stats} xlmPerUsdc={xlmPerUsdc} />
+        )}
+
         {ogCard?.url && (
           <TokenOgPreview
             token={token}
@@ -186,14 +216,6 @@ export default function TokenDetail() {
             change24h={change24h}
           />
         )}
-
-        {token.lock_mode === 'timelock' ? (
-          <TimelockStatusCard token={token} />
-        ) : (
-          token.launch_model === 'locked' && <LockedLiquidityCard token={token} market={market} />
-        )}
-
-        <TokenInfoCards token={token} stats={stats} market={market} />
 
         {token.is_auto_pool && market && !market.pool && <SeedPoolPanel token={token} onSeeded={load} />}
         <TradingPanel token={token} market={market} xlmPerUsdc={xlmPerUsdc} onTrade={load} />
@@ -221,7 +243,6 @@ export default function TokenDetail() {
           )}
         </div>
       </main>
-      <HoldersSheet token={token} open={holdersOpen} onOpenChange={setHoldersOpen} />
     </div>
   );
 }
