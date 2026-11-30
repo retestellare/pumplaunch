@@ -7,6 +7,7 @@ import CreatePost from '@/components/CreatePost';
 import { Plus } from 'lucide-react';
 import PullToRefresh from '@/components/PullToRefresh';
 import InboxButton from '@/components/inbox/InboxButton';
+import ChatButton from '@/components/chat/ChatButton';
 import { useRefreshTick, refreshApp } from '@/lib/appRefresh';
 
 export default function Social() {
@@ -28,7 +29,15 @@ export default function Social() {
   }, [tick]);
 
   return (
-    <PageLayout title="Social Feed" rightAction={<InboxButton />}>
+    <PageLayout
+      title="Social Feed"
+      rightAction={
+        <div className="flex items-center gap-3">
+          <ChatButton />
+          <InboxButton />
+        </div>
+      }
+    >
       <PullToRefresh onRefresh={refreshApp} enabled={!showCreate} />
       {!showCreate ? (
         <div className="p-3">
