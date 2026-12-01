@@ -10,7 +10,9 @@ export default function PayWithSelector({ quotes, value, onChange, label = 'Pay 
     <div className="flex items-center justify-between">
       <span className="text-xs text-white/40">{label}</span>
       {list.length < 2 ? (
-        <span className="text-xs font-bold text-white/70">{selected.label}</span>
+        <span className="rounded-full border border-white/10 px-3.5 py-1.5 text-xs font-black text-white/70">
+          {selected.label}
+        </span>
       ) : (
         <div className="flex gap-1">
           {list.map((key) => {
@@ -25,7 +27,7 @@ export default function PayWithSelector({ quotes, value, onChange, label = 'Pay 
                     ? { borderColor: quote.color, color: quote.color, background: `${quote.color}1f` }
                     : undefined
                 }
-                className={`px-3 py-1 rounded-full border text-xs font-bold transition ${
+                className={`px-3.5 py-1.5 rounded-full border text-xs font-black transition ${
                   active ? '' : 'border-white/10 text-white/50 hover:text-white/80'
                 }`}
               >

@@ -45,8 +45,11 @@ export default function TradingPanel({ token, market, xlmPerUsdc = 0, onTrade })
 
   const isOnChain = !!(token.issuer && token.asset_code);
   const isAutoPool = !!token.is_auto_pool;
-  const availableQuotes = tokenPools(token);
-  const quotesKey = availableQuotes.join(',');
+  // A token with liquidity trades against both currencies: the payment routes
+  // through the token's own market and, when it only has one, through the
+  // XLM/USDC market in the same hop. A token still on its curve has one market.
+  const quoteOptions = isOnChain && market?.hasLiquidity ? ['xlm', 'usdc'] : tokenPools(token);
+  const quotesKey = quoteOptions.join(',');
   const quote = QUOTES[payWith] || QUOTES.xlm;
 
   // Follow the token's own markets.
@@ -74,7 +77,18 @@ export default function TradingPanel({ token, market, xlmPerUsdc = 0, onTrade })
   const routePrice = side === 'buy' ? quoteMarket?.buyPriceQuote || 0 : quoteMarket?.sellPriceQuote || 0;
   const route = side === 'buy' ? quoteMarket?.buyRoute : quoteMarket?.sellRoute;
   const price = routePrice;
-  const tradable = price > 0;
+  const hasDirect = price > 0;
+  // Liquidity in any other currency still carries a trade here, through the
+  // XLM/USDC market, so the currency is offered even without a market of its own.
+  const otherLiquidity = Object.entries(market?.markets || {}).some(
+    ([key, entry]) => key !== payWith && entry?.hasLiquidity
+  );
+  const routable = hasDirect || otherLiquidity;
+
+  // A limit order needs a market of its own to rest in.
+  useEffect(() => {
+    if (mode === 'limit' && !hasDirect) setMode('market');
+  }, [mode, hasDirect]);
 
   useEffect(() => {
     if (mode === 'limit' && triggerPrice === 0 && price > 0) {
@@ -195,7 +209,15 @@ export default function TradingPanel({ token, market, xlmPerUsdc = 0, onTrade })
       toast({ title: 'This token is not on-chain yet', variant: 'destructive' });
       return;
     }
-    if (!tradable) {
+    const amt = toNumber(amount);
+    if (!amt || amt <= 0) {
+      toast({
+        title: `Enter the amount to ${side === 'buy' ? 'spend' : 'sell'}`,
+        variant: 'destructive',
+      });
+      return;
+    }
+    if (!routable) {
       toast({
         title: `No ${quote.label} market to trade against yet`,
         description: 'This token has no pool and no open offers in that currency.',
@@ -203,8 +225,12 @@ export default function TradingPanel({ token, market, xlmPerUsdc = 0, onTrade })
       });
       return;
     }
-    const amt = toNumber(amount);
-    if (!amt || amt <= 0) return;
+    // A trade that routes through another market is priced by the network, so it
+    // waits for that quote instead of confirming at nothing.
+    if (!(estOut > 0)) {
+      toast({ title: 'Still pricing this trade', description: 'Give it a moment and try again.' });
+      return;
+    }
     if (amt > balance) {
       toast({
         title: `Insufficient ${side === 'buy' ? quote.label : token.symbol}`,
@@ -312,7 +338,8 @@ export default function TradingPanel({ token, market, xlmPerUsdc = 0, onTrade })
           </button>
           <button
             onClick={() => setMode('limit')}
-            className={`flex-1 py-2 rounded-lg text-sm font-bold transition ${
+            disabled={!hasDirect}
+            className={`flex-1 py-2 rounded-lg text-sm font-bold transition disabled:opacity-30 ${
               mode === 'limit' ? 'bg-white/10 text-white' : 'text-white/40'
             }`}
           >
@@ -341,7 +368,7 @@ export default function TradingPanel({ token, market, xlmPerUsdc = 0, onTrade })
       </div>
 
       <PayWithSelector
-        quotes={availableQuotes}
+        quotes={quoteOptions}
         value={payWith}
         onChange={pickQuote}
         label={side === 'buy' ? 'Pay with' : 'Receive'}
@@ -413,12 +440,13 @@ export default function TradingPanel({ token, market, xlmPerUsdc = 0, onTrade })
           <div>
             {fmtAmount(summaryFill.fillPrice, 8)} {quote.label} per {token.symbol}
             {effRoute ? ` via ${ROUTE_LABEL[effRoute]}` : ''}
+            {!hasDirect ? ' · routed through the XLM ⇄ USDC market' : ''}
             {summaryFill.impact >= 0.1 ? ` · spot ${summaryFill.spot.toFixed(8)}` : ''}
           </div>
         </div>
       )}
 
-      {needsUsdcTrustline && tradable && (
+      {needsUsdcTrustline && routable && (
         <div className="bg-[#3b82f6]/5 border border-[#3b82f6]/20 rounded-xl p-3">
           <p className="text-xs text-white/60">
             Your wallet has no USDC trustline yet — it is added in the same transaction, so one approval covers both.
@@ -441,7 +469,7 @@ export default function TradingPanel({ token, market, xlmPerUsdc = 0, onTrade })
         />
       )}
 
-      {market && !tradable && (
+      {market && !routable && (
         <div className="bg-white/5 border border-white/10 rounded-xl p-3">
           <p className="text-xs text-white/50">
             No {quote.label} market to trade against yet — this token has no pool and no open offers in that currency.
@@ -471,14 +499,14 @@ export default function TradingPanel({ token, market, xlmPerUsdc = 0, onTrade })
       ) : (
         <button
           onClick={startConfirm}
-          disabled={!!market && !tradable}
+          disabled={!!market && !routable}
           className={`w-full py-3.5 rounded-xl font-bold text-sm disabled:opacity-50 ${
             side === 'buy' ? 'bg-[#00ff88] text-black' : 'bg-[#ff3b5c] text-black'
           }`}
         >
           {!wallet
             ? 'Connect Wallet'
-            : market && !tradable
+            : market && !routable
             ? `No ${quote.label} liquidity yet`
             : `${mode === 'limit' ? 'Limit ' : ''}${side === 'buy' ? 'Buy' : 'Sell'} $${token.symbol}`}
         </button>
