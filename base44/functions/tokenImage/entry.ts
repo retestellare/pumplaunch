@@ -29,10 +29,20 @@ function validIssuer(value) {
   return /^G[A-Z2-7]{55}$/.test(String(value || '').trim());
 }
 
+// A toml host must be a public registrable hostname. An IP literal (`169.254.169.254`,
+// `10.0.0.5`, or its decimal spelling) and an internal name
+// (`metadata.google.internal`) are what a server-side fetch must never be aimed at,
+// and the alphabetic final label is what refuses both.
+const BLOCKED_TLDS = /\.(local|localhost|internal|intranet|corp|home|lan|private|test|invalid|example|onion)$/i;
+
 function validDomain(value) {
-  return /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/i.test(
-    String(value || '').trim()
-  );
+  const domain = String(value || '').trim().toLowerCase().replace(/\.$/, '');
+  if (!domain || domain.length > 253) return false;
+  if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(domain)) {
+    return false;
+  }
+  if (!/^[a-z]{2,}$/.test(domain.split('.').pop())) return false;
+  return !BLOCKED_TLDS.test(domain);
 }
 
 async function getText(url) {
@@ -133,10 +143,11 @@ async function homeDomainOf(issuer) {
   }
 }
 
-async function resolveImage(code, issuer, hintDomain) {
-  // The issuer's own account is the authority on where its toml lives; the
-  // record's home_domain is only a shortcut when the network is slow to answer.
-  const domain = (await homeDomainOf(issuer)) || (validDomain(hintDomain) ? hintDomain.trim() : '');
+async function resolveImage(code, issuer) {
+  // The issuer's own account is the only authority on where its toml lives. The
+  // caller's hint is never fetched: a request-supplied host is an SSRF primitive,
+  // so the lookup target always comes from the chain (and passes validDomain).
+  const domain = await homeDomainOf(issuer);
   if (!domain) return { image: '', domain: '' };
 
   const base = `https://${domain}`;
@@ -173,11 +184,7 @@ export default async function (req) {
       const code = String(item?.code || '').trim().toUpperCase();
       const issuer = String(item?.issuer || '').trim();
       if (!validCode(code) || !validIssuer(issuer)) continue;
-      wanted.set(assetKey(code, issuer), {
-        code,
-        issuer,
-        domain: String(item?.home_domain || '').trim(),
-      });
+      wanted.set(assetKey(code, issuer), { code, issuer });
     }
     if (!wanted.size) return reply({ images: {} });
 
@@ -199,7 +206,7 @@ export default async function (req) {
     const todo = [...wanted.entries()].filter(([key]) => !(key in images));
     if (todo.length) {
       const found = await mapLimit(todo, CONCURRENCY, async ([key, entry]) => {
-        const resolved = await resolveImage(entry.code, entry.issuer, entry.domain);
+        const resolved = await resolveImage(entry.code, entry.issuer);
         return { key, ...entry, ...resolved };
       });
 

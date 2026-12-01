@@ -30,6 +30,11 @@ const CLAIM_LOCK_MS = 3 * 60 * 1000;
 // Only one payout may leave the faucet at a time, and a burst of fresh wallets
 // cannot drain it faster than this.
 const PAYOUT_GAP_MS = 75 * 1000;
+// The app-wide ceiling: whatever identity a caller invents — and the X handle on a
+// profile is self-asserted, so it can always be invented — no more than this much
+// leaves the pool per day. It is the only limit a Sybil farm cannot satisfy.
+const MAX_DAILY_XLM = 20;
+const MAX_DAILY_DROPS = Math.floor(MAX_DAILY_XLM / REWARD_XLM);
 const LOCK_KEY = 'plunch-faucet';
 
 const HISTORY_LIMIT = 30;
@@ -38,8 +43,9 @@ const NETWORK_HISTORY_LIMIT = 20;
 const reply = (body, status = 200) => Response.json(body, { status });
 const at = (record) => new Date(record.created_date).getTime();
 
-// The X account the wallet's profile claims. The faucet keys its daily window on
-// it, so sending a fresh Stellar wallet cannot reopen the day.
+// The X account the wallet's profile claims. It is only a rate limit: the handle is
+// self-asserted and never verified against X, so it slows a rotating wallet but
+// proves nothing. The app-wide daily ceiling is what bounds a Sybil farm.
 function xHandleOf(profile) {
   const clean = String(profile?.x_handle || '')
     .trim()
@@ -49,6 +55,16 @@ function xHandleOf(profile) {
     .replace(/^@+/, '')
     .trim();
   return /^[A-Za-z0-9_]{1,15}$/.test(clean) ? clean.toLowerCase() : '';
+}
+
+// Every record from the last day counts against the ceiling, paid or still
+// reserved: a reservation is a drop already on its way out. A caller's own
+// reservation is excluded so it never counts against itself.
+async function dropsInLastDay(claimsApi, excludeId) {
+  const since = new Date(Date.now() - CLAIM_WINDOW_MS).toISOString();
+  const query = { created_date: { $gte: since } };
+  if (excludeId) query.id = { $ne: excludeId };
+  return Number(await claimsApi.count(query)) || 0;
 }
 
 const X_REQUIRED = 'To receive tokens, you must have profile X connected to the platform.';
@@ -145,6 +161,10 @@ export default async function (req) {
       const xNextAt = lastOnX ? at(lastOnX) + CLAIM_WINDOW_MS : 0;
       const xWaiting = Boolean(lastOnX);
 
+      // The day's allowance is shared by the whole app, so it closes every drop at
+      // once — no identity a caller invents can reopen it.
+      const dailyCapped = (await dropsInLastDay(claimsApi)) >= MAX_DAILY_DROPS;
+
       const funderAccount = await server.loadAccount(funderKey);
       const pool = plunchBalance(funderAccount);
       // The price sets the drop, not a fixed token count: the faucet pays what 0.1 XLM
@@ -174,6 +194,7 @@ export default async function (req) {
           !waiting &&
           !xWaiting &&
           !networkWaiting &&
+          !dailyCapped &&
           !locked &&
           Date.now() >= faucetNextAt &&
           drop >= 1,
@@ -184,6 +205,7 @@ export default async function (req) {
           : networkWaiting
           ? new Date(networkNextAt).toISOString()
           : null,
+        daily_capped: dailyCapped,
         network_limited: networkWaiting && !waiting,
         network_next_at: networkWaiting ? new Date(networkNextAt).toISOString() : null,
         faucet_next_at: faucetNextAt > Date.now() ? new Date(faucetNextAt).toISOString() : null,
@@ -388,6 +410,22 @@ export default async function (req) {
               'A drop was already sent from this network in the last hour. If you share a connection, try again a little later.',
             next_at: nextAt,
             network_next_at: nextAt,
+          },
+          429
+        );
+      }
+
+      // 4b. The app-wide ceiling, checked last so every other rule still holds: a
+      //    farm that rotates wallets, connections and invented X handles meets this
+      //    one wall and can pay out no more than the day's allowance.
+      const dropsToday = await dropsInLastDay(claimsApi, claim.id);
+      if (dropsToday >= MAX_DAILY_DROPS) {
+        await claimsApi.delete(claim.id);
+        claim = null;
+        return reply(
+          {
+            error: 'The PLUNCH pool for today is fully allocated. The next drop opens tomorrow.',
+            daily_capped: true,
           },
           429
         );
