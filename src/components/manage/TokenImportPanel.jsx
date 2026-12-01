@@ -114,10 +114,10 @@ export default function TokenImportPanel({ wallet, onClose }) {
                 <FieldLabel>Asset code</FieldLabel>
                 <Input
                   value={code}
-                  onChange={(e) => setCode(e.target.value.toUpperCase())}
+                  onChange={(e) => setCode(e.target.value.trim())}
                   placeholder="USDC"
                   maxLength={12}
-                  className={`${INPUT_CLASS} font-mono uppercase`}
+                  className={`${INPUT_CLASS} font-mono`}
                 />
               </label>
               <label className="block space-y-1">

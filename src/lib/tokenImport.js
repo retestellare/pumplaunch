@@ -14,8 +14,10 @@ import { requestLogo } from '@/lib/tomlImage';
 // both and keeps whichever markets the asset really has.
 const QUOTE_PROBES = ['xlm', 'usdc'];
 
+// Asset codes are case-sensitive on Stellar: XLMNR and xLMNR issued by the same
+// account are two different assets, so the code is looked up exactly as written.
 export function normalizeAssetCode(value) {
-  return String(value || '').trim().toUpperCase();
+  return String(value || '').trim();
 }
 
 export function isValidIssuer(value) {
@@ -34,7 +36,9 @@ export async function lookupExternalToken(code, issuer) {
   const address = String(issuer || '').trim();
 
   if (!assetCode) throw new Error('Enter the asset code, for example USDC.');
-  if (assetCode.length > 12) throw new Error('A Stellar asset code is at most 12 characters.');
+  if (!/^[A-Za-z0-9]{1,12}$/.test(assetCode)) {
+    throw new Error('A Stellar asset code is 1 to 12 letters or digits.');
+  }
   if (!isValidIssuer(address)) throw new Error('That is not a valid Stellar issuer address.');
 
   const account = await loadAccount(address);
