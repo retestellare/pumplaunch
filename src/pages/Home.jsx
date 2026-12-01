@@ -10,7 +10,7 @@ import { Gift, HelpCircle } from 'lucide-react';
 import NewHoldersToday from '@/components/NewHoldersToday';
 import Leaderboard from '@/components/Leaderboard';
 import { fetchTokenMarket } from '@/lib/market';
-import { byLiquidityGrowth } from '@/lib/liquidity';
+import { byLiquidityGrowth, liquidityDepth } from '@/lib/liquidity';
 import { mapLimit } from '@/lib/concurrency';
 import PullToRefresh from '@/components/PullToRefresh';
 import NftDropList from '@/components/nft/NftDropList';
@@ -35,12 +35,13 @@ const TABS = [
   { key: 'hot', label: '🔥 Hot' },
   { key: 'new', label: '✨ New' },
   { key: 'holders', label: '🏆 Holders' },
+  { key: 'liquidity', label: '💧 Liquidity' },
 ];
 
 const ENRICH_CONCURRENCY = 6;
 const NEW_WINDOW_MS = 24 * 60 * 60 * 1000;
 
-function enrich(token, stats, market, liquidity) {
+function enrich(token, stats, market, liquidity, xlmPerUsdc) {
   const price = market?.price > 0 ? market.price : null;
   return {
     ...token,
@@ -48,6 +49,7 @@ function enrich(token, stats, market, liquidity) {
     volume_24h: stats.volume24h || 0,
     change_24h: stats.change24h,
     liquidity_change_24h: liquidity?.changePct ?? null,
+    liquidity_xlm: liquidityDepth(market?.markets, xlmPerUsdc),
     price: price != null ? price : token.price,
     market_cap: price != null ? price * (token.supply || 0) : token.market_cap,
   };
@@ -87,9 +89,11 @@ export default function Home() {
     // Live figures stream in afterwards — the list never waits on Horizon.
     setEnriching(true);
     await mapLimit(list.filter((t) => t.issuer && t.asset_code), ENRICH_CONCURRENCY, async (t) => {
-      const { stats, market, liquidity } = await fetchTokenMarket(t);
+      const { stats, market, liquidity, xlmPerUsdc } = await fetchTokenMarket(t);
       if (!stats) return;
-      setAllTokens((prev) => prev.map((p) => (p.id === t.id ? enrich(p, stats, market, liquidity) : p)));
+      setAllTokens((prev) =>
+        prev.map((p) => (p.id === t.id ? enrich(p, stats, market, liquidity, xlmPerUsdc) : p))
+      );
     });
     setEnriching(false);
   }, []);
@@ -112,6 +116,15 @@ export default function Home() {
     if (tab === 'holders')
       return list.sort(
         (a, b) => (b.holders || 0) - (a.holders || 0) || createdTime(b) - createdTime(a)
+      );
+    // Liquidity ranks by the depth a token holds right now — pool reserves plus
+    // both sides of its offer book, all in XLM — deepest first.
+    if (tab === 'liquidity')
+      return list.sort(
+        (a, b) =>
+          (b.liquidity_xlm || 0) - (a.liquidity_xlm || 0) ||
+          (b.holders || 0) - (a.holders || 0) ||
+          createdTime(b) - createdTime(a)
       );
     const cutoff = Date.now() - NEW_WINDOW_MS;
     const fresh = list.filter((t) => createdTime(t) >= cutoff).sort((a, b) => createdTime(b) - createdTime(a));
@@ -180,12 +193,12 @@ export default function Home() {
               ))}
             </div>
             {mode === 'coins' && (
-              <div className="flex gap-1.5 mt-2.5 animate-[sp-up_.6s_.2s_ease-out_both]">
+              <div className="flex gap-1 mt-2.5 animate-[sp-up_.6s_.2s_ease-out_both]">
                 {TABS.map((t) => (
                   <button
                     key={t.key}
                     onClick={() => setTab(t.key)}
-                    className={`flex-1 py-2.5 rounded-[10px] border font-extrabold text-[11px] tracking-[.06em] uppercase transition duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00F59B] ${
+                    className={`flex-1 min-w-0 py-2.5 px-0.5 rounded-[10px] border font-extrabold text-[10px] tracking-[.02em] whitespace-nowrap uppercase transition duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00F59B] ${
                       tab === t.key
                         ? 'bg-[#00F59B] text-[#04100B] border-[#00F59B] shadow-[0_0_14px_rgba(0,245,155,.5)]'
                         : 'bg-[#101816] text-[#F2F7F4]/65 border-[#16211E] hover:shadow-[0_0_10px_rgba(0,245,155,.35)]'
