@@ -11,7 +11,9 @@ const rowDelay = (i) => (i < 4 ? `${0.3 + i * 0.08}s` : '0s');
 const priceDelay = (i) => (i > 0 && i < 4 ? `${0.3 + i * 0.1}s` : '0s');
 
 export default function TokenCard({ token, rank, index = 0, liquidity = null }) {
-  const change = token.liquidity_change_24h;
+  // The row's percentage is the market's own 24h move; a token with no fills in
+  // the window falls back to how far its pool depth moved.
+  const change = token.change_24h ?? token.liquidity_change_24h;
   const hasChange = change != null && !isNaN(change);
   const positive = (change ?? 0) >= 0;
   const navigate = useNavigate();

@@ -534,81 +534,95 @@ function reserveAsset(r) {
   return r.asset || (r.asset_code ? `${r.asset_code}:${r.asset_issuer}` : '');
 }
 
-// Only a pool that holds BOTH native XLM and this exact asset (code + issuer)
-// prices the token. Any other pool in the results is a different market, and
-// reading it reports a zero XLM reserve and a zero price.
-export async function fetchPoolFor(assetCode, issuer, quote = 'xlm') {
-  const key = quoteReserveKey(quote);
-  const data = await horizonJsonSafe(
-    `/liquidity_pools?reserves=${key}&reserves=${assetCode}:${issuer}&limit=20`
-  );
-  const records = data?._embedded?.records || [];
+const POOL_PAGE = 200;
+const POOL_MAX_PAGES = 5;
 
-  let best = null;
-  for (const pool of records) {
-    const reserves = pool.reserves || [];
-    const quoteSide = reserves.find((r) => reserveAsset(r) === key);
-    const tokenSide = reserves.find((r) => reserveAsset(r) === `${assetCode}:${issuer}`);
-    if (!quoteSide || !tokenSide) continue;
-    const quoteReserve = parseFloat(quoteSide.amount) || 0;
-    const tokenReserve = parseFloat(tokenSide.amount) || 0;
-    if (quoteReserve <= 0 || tokenReserve <= 0) continue;
-    if (!best || quoteReserve > best.quoteReserve) {
-      best = {
-        price: quoteReserve / tokenReserve,
-        quote,
-        quoteReserve,
-        xlmReserve: quoteReserve,
-        tokenReserve,
+// Every pool this exact asset sits in, whichever asset is on the other side.
+// Horizon's `reserves` filter matches pools holding ANY of the listed assets
+// instead of all of them, so asking for "native + this token" still returns every
+// other market the token trades in and a page limit then hides the real pool
+// (xLMNR's XLM pool is the 46th of fifty). Listing the token's pools and keeping
+// the ones that really hold it is the only reliable read.
+export async function fetchTokenPools(assetCode, issuer) {
+  if (!assetCode || !issuer) return [];
+  const tokenKey = `${assetCode}:${issuer}`;
+
+  const pools = [];
+  let cursor = '';
+  for (let page = 0; page < POOL_MAX_PAGES; page++) {
+    const data = await horizonJsonSafe(
+      `/liquidity_pools?reserves=${encodeURIComponent(tokenKey)}&limit=${POOL_PAGE}${
+        cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''
+      }`
+    );
+    const records = data?._embedded?.records || [];
+
+    for (const pool of records) {
+      const reserves = pool.reserves || [];
+      const tokenSide = reserves.find((r) => reserveAsset(r) === tokenKey);
+      const otherSide = reserves.find((r) => reserveAsset(r) !== tokenKey);
+      if (!tokenSide || !otherSide) continue;
+
+      const quoteReserve = parseFloat(otherSide.amount) || 0;
+      const tokenReserve = parseFloat(tokenSide.amount) || 0;
+      if (quoteReserve <= 0 || tokenReserve <= 0) continue;
+
+      const otherRef = reserveAsset(otherSide);
+      const native = otherRef === 'native';
+      const [quoteCode, quoteIssuer] = native ? ['XLM', null] : otherRef.split(':');
+      const quote = native
+        ? 'xlm'
+        : quoteCode === USDC_CODE && quoteIssuer === USDC_ISSUER
+        ? 'usdc'
+        : 'other';
+
+      pools.push({
         poolId: pool.id,
-      };
+        quote,
+        quoteCode,
+        quoteIssuer,
+        quoteReserve,
+        tokenReserve,
+        price: quoteReserve / tokenReserve,
+      });
     }
+
+    if (records.length < POOL_PAGE) break;
+    const next = data?._links?.next?.href;
+    cursor = next ? new URL(next).searchParams.get('cursor') || '' : '';
+    if (!cursor) break;
   }
-  return best;
+
+  return pools;
+}
+
+// The pool that prices the token in one quote asset: the deepest of the pools
+// that really hold both that asset and this exact token (code + issuer).
+export async function fetchPoolFor(assetCode, issuer, quote = 'xlm') {
+  const pools = (await fetchTokenPools(assetCode, issuer)).filter((p) => p.quote === quote);
+  if (!pools.length) return null;
+
+  const best = pools.reduce((a, b) => (b.quoteReserve > a.quoteReserve ? b : a));
+  return {
+    price: best.price,
+    quote,
+    quoteReserve: best.quoteReserve,
+    xlmReserve: best.quoteReserve,
+    tokenReserve: best.tokenReserve,
+    poolId: best.poolId,
+  };
 }
 
 export function fetchPoolPrice(assetCode, issuer, quote = 'xlm') {
   return fetchPoolFor(assetCode, issuer, quote);
 }
 
-// Every pool this exact asset trades in, whatever sits on the other side. An
-// imported token can be paired with a third asset (SHX, AQUA, yXLM…) whose pool
-// never shows up in the XLM/USDC lookups above, yet holds its real liquidity.
+// Every pool this exact asset trades in, whatever sits on the other side, deepest
+// holding first. An imported token can be paired with a third asset (SHX, AQUA,
+// yXLM…) whose pool never shows up in the XLM/USDC lookups above, yet holds its
+// real liquidity.
 export async function fetchTokenLiquidityPools(assetCode, issuer) {
-  if (!assetCode || !issuer) return [];
-  const tokenKey = `${assetCode}:${issuer}`;
-  const data = await horizonJsonSafe(`/liquidity_pools?reserves=${tokenKey}&limit=50`);
-
-  const pools = [];
-  for (const pool of data?._embedded?.records || []) {
-    const reserves = pool.reserves || [];
-    const tokenSide = reserves.find((r) => reserveAsset(r) === tokenKey);
-    const otherSide = reserves.find((r) => reserveAsset(r) !== tokenKey);
-    if (!tokenSide || !otherSide) continue;
-
-    const quoteReserve = parseFloat(otherSide.amount) || 0;
-    const tokenReserve = parseFloat(tokenSide.amount) || 0;
-    if (quoteReserve <= 0 || tokenReserve <= 0) continue;
-
-    const otherRef = reserveAsset(otherSide);
-    const native = otherRef === 'native';
-    const [quoteCode, quoteIssuer] = native ? ['XLM', null] : otherRef.split(':');
-    const quote = native
-      ? 'xlm'
-      : quoteCode === USDC_CODE && quoteIssuer === USDC_ISSUER
-      ? 'usdc'
-      : 'other';
-
-    pools.push({
-      poolId: pool.id,
-      quote,
-      quoteCode,
-      quoteIssuer,
-      quoteReserve,
-      tokenReserve,
-      price: quoteReserve / tokenReserve,
-    });
-  }
+  const pools = await fetchTokenPools(assetCode, issuer);
   return pools.sort((a, b) => b.tokenReserve - a.tokenReserve);
 }
 

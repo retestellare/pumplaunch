@@ -1,4 +1,4 @@
-import { horizonJsonSafe } from '@/lib/stellar';
+import { horizonJsonSafe, fetchTokenPools } from '@/lib/stellar';
 import { USDC_CODE, USDC_ISSUER } from '@/lib/pools';
 
 // Every figure on the liquidity ranking is XLM, so each market a token trades in
@@ -11,7 +11,6 @@ const NAMED_QUOTES = ['USDC', 'AQUA', 'EURC', 'yUSDC'];
 
 const NATIVE = 'native';
 const NEAR_MID = 0.1; // levels beyond ±10% of the mid are stale orders, not depth
-const POOL_LIMIT = 200;
 const BOOK_LIMIT = 200;
 const RATE_TTL = 60 * 1000;
 
@@ -84,13 +83,9 @@ async function computeRate(key) {
   else rate = bid || ask;
 
   if (!rate) {
-    const pools = await horizonJsonSafe(`/liquidity_pools?reserves=${key}&reserves=${NATIVE}&limit=20`);
-    for (const pool of pools?._embedded?.records || []) {
-      const reserves = pool.reserves || [];
-      const xlm = parseFloat(reserves.find((r) => r.asset === NATIVE)?.amount) || 0;
-      const other = parseFloat(reserves.find((r) => r.asset === key)?.amount) || 0;
-      if (xlm > 0 && other > 0) rate = Math.max(rate, xlm / other);
-    }
+    const [code, issuer] = key.split(':');
+    const pool = (await fetchTokenPools(code, issuer)).find((p) => p.quote === 'xlm');
+    if (pool) rate = pool.price;
   }
   if (rate > 0) rateCache.set(key, { time: Date.now(), rate });
   return rate;
@@ -160,22 +155,17 @@ function sideXlm(book, rate, side, nearMid) {
 // constant-product pool carry the same value, so the pool is worth twice the side
 // that is not this token — which also means a TOKEN/AQUA pool counts in full.
 async function poolsFor(token) {
-  const tokenKey = keyOf(token.asset_code, token.issuer);
-  const data = await horizonJsonSafe(`/liquidity_pools?reserves=${tokenKey}&limit=${POOL_LIMIT}`);
-  const records = data?._embedded?.records || [];
+  const pools = await fetchTokenPools(token.asset_code, token.issuer);
 
   let totalXlm = 0;
   let counted = 0;
   const quotes = new Set();
-  for (const pool of records) {
-    const other = (pool.reserves || []).find((r) => r.asset !== tokenKey);
-    if (!other) continue;
-    const amount = parseFloat(other.amount) || 0;
-    if (!(amount > 0)) continue;
-    const rate = await rateToXlm(other.asset);
+  for (const pool of pools) {
+    const key = pool.quote === 'xlm' ? NATIVE : `${pool.quoteCode}:${pool.quoteIssuer}`;
+    const rate = await rateToXlm(key);
     if (!(rate > 0)) continue;
-    totalXlm += 2 * amount * rate;
-    quotes.add(other.asset);
+    totalXlm += 2 * pool.quoteReserve * rate;
+    quotes.add(key);
     counted += 1;
   }
   return { totalXlm, quotes: [...quotes], count: counted };
