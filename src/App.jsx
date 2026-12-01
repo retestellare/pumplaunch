@@ -24,6 +24,7 @@ import Teams from '@/pages/Teams';
 import Chat from '@/pages/Chat';
 import RewardTracker from '@/components/RewardTracker';
 import ShareSheetHost from '@/components/share/ShareSheetHost';
+import AppFooter from '@/components/AppFooter';
 
 // Detail pages slide in from the side you travelled from.
 const slide = {
@@ -82,6 +83,8 @@ function App() {
             {/* Credits an incoming referral link to the inviter's wallet. */}
             <RewardTracker />
             <AppRoutes />
+            {/* Sits under every section, so scrolling to the bottom always ends here. */}
+            <AppFooter />
             <ShareSheetHost />
           </WalletProvider>
         </Router>
