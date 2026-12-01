@@ -18,7 +18,7 @@ export default function NftDropList() {
     setCollections(list);
 
     // On-chain collections report their real progress from the network, so the
-    // bars and the mint buttons can never drift from what is really left.
+    // bars and the buy buttons can never drift from what is really left.
     const chain = list.filter(isOnChain);
     if (chain.length === 0) return;
     const results = await mapLimit(chain, 4, (c) => fetchCollectionState(c).catch(() => null));
