@@ -62,7 +62,7 @@ export default async function (req: Request): Promise<Response> {
     // The launching wallet owns the token's public presentation; the platform
     // admin may also correct it.
     if (token.creator !== wallet && wallet !== ADMIN_WALLET) {
-      return Response.json({ error: 'Only the wallet that launched this token can edit its links' }, { status: 403 });
+      return Response.json({ error: 'Only the wallet that launched or imported this token can edit its links' }, { status: 403 });
     }
 
     let links;

@@ -88,6 +88,7 @@ export default function EditLinksSheet({ token, open, onOpenChange, onSaved }) {
           ))}
           <p className="text-[10px] leading-relaxed text-white/30">
             Leave a field empty to remove that link. Telegram and X links must point to t.me or x.com.
+            Saving asks your wallet to sign a free proof: nothing is sent and no fee is charged.
           </p>
         </div>
 
