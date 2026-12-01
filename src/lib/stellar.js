@@ -59,7 +59,7 @@ export function clearHorizonCache() {
   horizonCache.clear();
 }
 
-async function horizonJsonSafe(path, ttl = CACHE_TTL) {
+export async function horizonJsonSafe(path, ttl = CACHE_TTL) {
   const url = `${HORIZON_URL}${path}`;
   const hit = horizonCache.get(url);
   if (hit && Date.now() - hit.time < ttl) return hit.data;

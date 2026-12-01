@@ -56,26 +56,6 @@ export function liquidityGrowth(markets, trades = [], xlmPerUsdc = 0) {
   return { currentXlm, net24h, changePct: (net24h / openXlm) * 100 };
 }
 
-/**
- * How much a token can absorb right now, in XLM: the quote side locked in every
- * one of its pools plus both sides of its offer book. A token trading on offers
- * alone holds no pool, so counting the book as well keeps it ranked on the depth
- * it really has instead of falling to zero.
- */
-export function liquidityDepth(markets, xlmPerUsdc = 0) {
-  let depth = 0;
-  for (const m of Object.values(markets || {})) {
-    if (!m) continue;
-    if (m.pool) depth += toXlm(m.pool.quoteReserve, m.pool.quote, xlmPerUsdc);
-    const book = m.book;
-    if (!book) continue;
-    const rate = m.quote === 'usdc' ? xlmPerUsdc : 1;
-    depth += (book.bidDepth || 0) * rate;
-    depth += (book.asks || []).reduce((sum, l) => sum + l.tokens * l.price, 0) * rate;
-  }
-  return depth;
-}
-
 // Deepest growth first; a token with no pool has no figure and ranks below the rest.
 export function byLiquidityGrowth(a, b) {
   const x = a.liquidity_change_24h;

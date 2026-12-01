@@ -4,12 +4,13 @@ import TokenIcon from './TokenIcon';
 import PoolBadge from './PoolBadge';
 import { launchTag } from '@/lib/launchTag';
 import { formatXlmPrice } from '@/lib/price';
+import { formatXlmDepth } from '@/lib/tokenLiquidity';
 
 // Rows stagger in; the first four also carry the price flash from the terminal design.
 const rowDelay = (i) => (i < 4 ? `${0.3 + i * 0.08}s` : '0s');
 const priceDelay = (i) => (i > 0 && i < 4 ? `${0.3 + i * 0.1}s` : '0s');
 
-export default function TokenCard({ token, rank, index = 0 }) {
+export default function TokenCard({ token, rank, index = 0, liquidity = null }) {
   const change = token.liquidity_change_24h;
   const hasChange = change != null && !isNaN(change);
   const positive = (change ?? 0) >= 0;
@@ -50,24 +51,44 @@ export default function TokenCard({ token, rank, index = 0 }) {
           {token.name}
         </div>
       </div>
-      <div className="text-right shrink-0">
-        <div
-          style={{ animationDelay: priceDelay(index) }}
-          className="text-[12px] font-bold tabular-nums rounded-[4px] px-0.5 animate-[sp-flash_1.4s_ease-out_both]"
-        >
-          {formatXlmPrice(token.price)}
+      {liquidity ? (
+        // On the liquidity ranking the row's headline is the depth itself, with
+        // the status badges that explain where that depth sits.
+        <div className="text-right shrink-0">
+          <div className="text-[12px] font-black tabular-nums text-[#00F59B] whitespace-nowrap">
+            {formatXlmDepth(liquidity.totalXlm)} XLM
+          </div>
+          <div className="flex items-center justify-end gap-1 mt-1">
+            <span className="text-[9px] px-1.5 py-0.5 rounded-[4px] bg-[#00F59B]/[0.14] text-[#00F59B] font-black uppercase tracking-[.05em] whitespace-nowrap">
+              {liquidity.status === 'auto_pool' ? 'Auto-Pool' : `Curve ${liquidity.curvePercent}%`}
+            </span>
+            {liquidity.lockedPercent > 0 && (
+              <span className="text-[9px] px-1.5 py-0.5 rounded-[4px] bg-[#ffb020]/15 text-[#ffb020] font-black uppercase tracking-[.05em] whitespace-nowrap">
+                🔒 Locked
+              </span>
+            )}
+          </div>
         </div>
-        <div
-          className={`text-[11px] font-extrabold mt-0.5 ${
-            !hasChange ? 'text-[#F2F7F4]/30' : positive ? 'text-[#00F59B]' : 'text-[#ff4d6d]'
-          }`}
-        >
-          {hasChange ? `${positive ? '+' : ''}${change.toFixed(2)}%` : '—'}
+      ) : (
+        <div className="text-right shrink-0">
+          <div
+            style={{ animationDelay: priceDelay(index) }}
+            className="text-[12px] font-bold tabular-nums rounded-[4px] px-0.5 animate-[sp-flash_1.4s_ease-out_both]"
+          >
+            {formatXlmPrice(token.price)}
+          </div>
+          <div
+            className={`text-[11px] font-extrabold mt-0.5 ${
+              !hasChange ? 'text-[#F2F7F4]/30' : positive ? 'text-[#00F59B]' : 'text-[#ff4d6d]'
+            }`}
+          >
+            {hasChange ? `${positive ? '+' : ''}${change.toFixed(2)}%` : '—'}
+          </div>
+          <div className="text-[9px] font-black uppercase tracking-[.06em] text-[#F2F7F4]/35 mt-1 whitespace-nowrap">
+            {launchTag(token)}
+          </div>
         </div>
-        <div className="text-[9px] font-black uppercase tracking-[.06em] text-[#F2F7F4]/35 mt-1 whitespace-nowrap">
-          {launchTag(token)}
-        </div>
-      </div>
+      )}
       {/* One link covers the row; the holders chip sits above it. */}
       <Link
         to={`/token/${token.id}`}

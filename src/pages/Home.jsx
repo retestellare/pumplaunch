@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import PageLayout from '@/components/PageLayout';
 import TokenCard from '@/components/TokenCard';
@@ -10,7 +10,8 @@ import { Gift, HelpCircle } from 'lucide-react';
 import NewHoldersToday from '@/components/NewHoldersToday';
 import Leaderboard from '@/components/Leaderboard';
 import { fetchTokenMarket } from '@/lib/market';
-import { byLiquidityGrowth, liquidityDepth } from '@/lib/liquidity';
+import { byLiquidityGrowth } from '@/lib/liquidity';
+import { computeTokenLiquidity, fetchXlmRates } from '@/lib/tokenLiquidity';
 import { mapLimit } from '@/lib/concurrency';
 import PullToRefresh from '@/components/PullToRefresh';
 import NftDropList from '@/components/nft/NftDropList';
@@ -38,10 +39,19 @@ const TABS = [
   { key: 'liquidity', label: '💧 Liquidity' },
 ];
 
+// Quick filters over the one liquidity ranking — they narrow the list, they are
+// not separate tabs.
+const LIQ_FILTERS = [
+  { key: 'all', label: 'All' },
+  { key: 'pool', label: 'Auto-Pool' },
+  { key: 'curve', label: 'Curve' },
+  { key: 'locked', label: 'Locked' },
+];
+
 const ENRICH_CONCURRENCY = 6;
 const NEW_WINDOW_MS = 24 * 60 * 60 * 1000;
 
-function enrich(token, stats, market, liquidity, xlmPerUsdc) {
+function enrich(token, stats, market, liquidity) {
   const price = market?.price > 0 ? market.price : null;
   return {
     ...token,
@@ -49,7 +59,6 @@ function enrich(token, stats, market, liquidity, xlmPerUsdc) {
     volume_24h: stats.volume24h || 0,
     change_24h: stats.change24h,
     liquidity_change_24h: liquidity?.changePct ?? null,
-    liquidity_xlm: liquidityDepth(market?.markets, xlmPerUsdc),
     price: price != null ? price : token.price,
     market_cap: price != null ? price * (token.supply || 0) : token.market_cap,
   };
@@ -67,6 +76,10 @@ export default function Home() {
   const [enriching, setEnriching] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [profile, setProfile] = useState(null);
+  const [liqFilter, setLiqFilter] = useState('all');
+  // Tokens whose liquidity has already been read this refresh, so a re-render
+  // never asks Horizon for the same pools twice.
+  const depthStarted = useRef(new Set());
 
   // The header shows the wallet's own face once it has one.
   const loadProfile = useCallback(async () => {
@@ -85,14 +98,19 @@ export default function Home() {
     const list = await base44.entities.Token.list('-created_date', 100);
     setAllTokens(list);
     setLoading(false);
+    depthStarted.current.clear();
+
+    // The liquidity ranking prices every pool and book in XLM, so the major
+    // quotes are resolved once for the whole list.
+    fetchXlmRates().catch(() => {});
 
     // Live figures stream in afterwards — the list never waits on Horizon.
     setEnriching(true);
     await mapLimit(list.filter((t) => t.issuer && t.asset_code), ENRICH_CONCURRENCY, async (t) => {
-      const { stats, market, liquidity, xlmPerUsdc } = await fetchTokenMarket(t);
+      const { stats, market, liquidity } = await fetchTokenMarket(t);
       if (!stats) return;
       setAllTokens((prev) =>
-        prev.map((p) => (p.id === t.id ? enrich(p, stats, market, liquidity, xlmPerUsdc) : p))
+        prev.map((p) => (p.id === t.id ? enrich(p, stats, market, liquidity) : p))
       );
     });
     setEnriching(false);
@@ -101,6 +119,39 @@ export default function Home() {
   useEffect(() => {
     load();
   }, [load, tick]);
+
+  // The ranking reads every pool and book a token has, so it is fetched only
+  // while that tab is open — a few tokens at a time, each token once per refresh.
+  useEffect(() => {
+    if (tab !== 'liquidity') return;
+    const pending = allTokens.filter(
+      (t) => t.issuer && t.asset_code && !t.liquidity && !depthStarted.current.has(t.id)
+    );
+    if (pending.length === 0) return;
+    pending.forEach((t) => depthStarted.current.add(t.id));
+    mapLimit(pending, 4, async (t) => {
+      const depth = await computeTokenLiquidity(t).catch(() => null);
+      setAllTokens((prev) =>
+        prev.map((p) =>
+          p.id === t.id
+            ? {
+                ...p,
+                liquidity: depth || {
+                  poolXlm: 0,
+                  orderbookXlm: 0,
+                  curveXlm: 0,
+                  lockedXlm: 0,
+                  totalXlm: 0,
+                  lockedPercent: 0,
+                  curvePercent: 0,
+                  status: 'curve',
+                },
+              }
+            : p
+        )
+      );
+    });
+  }, [tab, allTokens]);
 
   const tokens = useMemo(() => {
     const list = [...allTokens];
@@ -117,19 +168,33 @@ export default function Home() {
       return list.sort(
         (a, b) => (b.holders || 0) - (a.holders || 0) || createdTime(b) - createdTime(a)
       );
-    // Liquidity ranks by the depth a token holds right now — pool reserves plus
-    // both sides of its offer book, all in XLM — deepest first.
-    if (tab === 'liquidity')
-      return list.sort(
+    // One ranking for every token, deepest total XLM first: pools, the live book
+    // and the launch curve added up. The locked share is shown, never counted
+    // twice.
+    if (tab === 'liquidity') {
+      const ranked = list.sort(
         (a, b) =>
-          (b.liquidity_xlm || 0) - (a.liquidity_xlm || 0) ||
+          (b.liquidity?.totalXlm || 0) - (a.liquidity?.totalXlm || 0) ||
           (b.holders || 0) - (a.holders || 0) ||
           createdTime(b) - createdTime(a)
       );
+      if (liqFilter === 'all') return ranked;
+      return ranked.filter((t) => {
+        const depth = t.liquidity;
+        if (liqFilter === 'pool') return depth?.status === 'auto_pool';
+        if (liqFilter === 'curve') return depth?.status === 'curve';
+        return (depth?.lockedPercent || 0) > 0;
+      });
+    }
     const cutoff = Date.now() - NEW_WINDOW_MS;
     const fresh = list.filter((t) => createdTime(t) >= cutoff).sort((a, b) => createdTime(b) - createdTime(a));
     return fresh.length > 0 ? fresh : list.slice(0, 20);
-  }, [tab, allTokens]);
+  }, [tab, allTokens, liqFilter]);
+
+  const liqPending = useMemo(
+    () => allTokens.filter((t) => t.issuer && t.asset_code && !t.liquidity).length,
+    [allTokens]
+  );
 
   return (
     <PageLayout bare>
@@ -220,6 +285,28 @@ export default function Home() {
       <div className="px-3.5 py-3">
         <DonateButton />
       </div>
+      {mode === 'coins' && tab === 'liquidity' && (
+        <div className="flex items-center gap-1.5 px-3.5 pb-2.5 animate-[sp-up_.5s_ease-out_both]">
+          {LIQ_FILTERS.map((f) => (
+            <button
+              key={f.key}
+              onClick={() => setLiqFilter(f.key)}
+              className={`px-2.5 py-1.5 rounded-full border font-extrabold text-[10px] tracking-[.06em] uppercase transition duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00F59B] ${
+                liqFilter === f.key
+                  ? 'bg-[#00F59B]/15 text-[#00F59B] border-[#00F59B]/60'
+                  : 'bg-[#101816] text-[#F2F7F4]/55 border-[#16211E] hover:text-[#F2F7F4]'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+          {liqPending > 0 && (
+            <span className="ml-auto text-[9px] font-black uppercase tracking-[.06em] text-[#F2F7F4]/35">
+              Ranking…
+            </span>
+          )}
+        </div>
+      )}
       {mode === 'nft' ? (
         <NftDropList />
       ) : loading ? (
@@ -231,7 +318,13 @@ export default function Home() {
       ) : (
         <div className="border-t border-[#16211E]">
           {tokens.map((t, i) => (
-            <TokenCard key={t.id} token={t} index={i} rank={enriching ? null : i + 1} />
+            <TokenCard
+              key={t.id}
+              token={t}
+              index={i}
+              rank={enriching ? null : i + 1}
+              liquidity={tab === 'liquidity' ? t.liquidity : null}
+            />
           ))}
         </div>
       )}
