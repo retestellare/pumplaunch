@@ -9,11 +9,21 @@ let initialized = false;
 
 export function ensureKitInit() {
   if (initialized) return;
+  const walletConnect = new WalletConnectModule({ projectId: WC_PROJECT_ID });
+  // The kit fires the active module's disconnect without awaiting it, so a
+  // WalletConnect module that never started rejects on its own ("WalletConnect
+  // is not running yet") and no caller can catch it. Close over that here: with
+  // no live session there is simply nothing to disconnect.
+  const closeWalletConnect = walletConnect.disconnect.bind(walletConnect);
+  walletConnect.disconnect = async () => {
+    try {
+      await closeWalletConnect();
+    } catch {
+      /* no live WalletConnect session — nothing to close */
+    }
+  };
   StellarWalletsKit.init({
-    modules: [
-      ...defaultModules(),
-      new WalletConnectModule({ projectId: WC_PROJECT_ID }),
-    ],
+    modules: [...defaultModules(), walletConnect],
     network: Networks.PUBLIC,
   });
   initialized = true;
