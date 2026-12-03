@@ -1,9 +1,11 @@
 import { Link, useLocation } from 'react-router-dom';
 
-// Meme-flavoured tabs: a home, a chat bubble, a rocket and a money bag.
+// Meme-flavoured tabs: a home, a chat bubble, crossed swords, a rocket and a
+// money bag.
 const ITEMS = [
   { path: '/', label: 'Home', glyph: '🏠' },
   { path: '/social', label: 'Social', glyph: '💬' },
+  { path: '/arena', label: 'Arena', glyph: '⚔️' },
   { path: '/launch', label: 'Launch', glyph: '🚀' },
   { path: '/portfolio', label: 'Wallet', glyph: '💰' },
 ];

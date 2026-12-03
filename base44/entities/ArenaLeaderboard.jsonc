@@ -1,0 +1,72 @@
+{
+  "name": "ArenaLeaderboard",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "fighter",
+        "token"
+      ],
+      "enumColors": [
+        "green",
+        "purple"
+      ]
+    },
+    "week_key": {
+      "type": "string"
+    },
+    "wallet_address": {
+      "type": "string"
+    },
+    "token_code": {
+      "type": "string"
+    },
+    "battles": {
+      "type": "number",
+      "default": 0
+    },
+    "wins": {
+      "type": "number",
+      "default": 0
+    },
+    "bosses_defeated": {
+      "type": "number",
+      "default": 0
+    },
+    "best_damage": {
+      "type": "number",
+      "default": 0
+    },
+    "reward_total": {
+      "type": "number",
+      "default": 0
+    },
+    "last_battle_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "kind",
+    "week_key"
+  ],
+  "rls": {
+    "read": null,
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

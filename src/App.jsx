@@ -22,6 +22,7 @@ import Inbox from '@/pages/Inbox';
 import Thread from '@/pages/Thread';
 import Teams from '@/pages/Teams';
 import Chat from '@/pages/Chat';
+import MemeArena from '@/pages/MemeArena';
 import RewardTracker from '@/components/RewardTracker';
 import ShareSheetHost from '@/components/share/ShareSheetHost';
 import AppFooter from '@/components/AppFooter';
@@ -63,6 +64,7 @@ function AppRoutes() {
             <Route path="/messages/:walletAddress" element={<Thread />} />
             <Route path="/teams" element={<Teams />} />
             <Route path="/chat" element={<Chat />} />
+            <Route path="/arena" element={<MemeArena />} />
             <Route path="*" element={<PageNotFound />} />
           </Routes>
         </motion.div>

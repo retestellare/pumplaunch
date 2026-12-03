@@ -1,0 +1,119 @@
+{
+  "name": "BattleSession",
+  "type": "object",
+  "properties": {
+    "wallet_address": {
+      "type": "string"
+    },
+    "token_code": {
+      "type": "string"
+    },
+    "token_id": {
+      "type": "string"
+    },
+    "demo": {
+      "type": "boolean",
+      "default": false
+    },
+    "entry_amount": {
+      "type": "number",
+      "default": 500
+    },
+    "boss_level": {
+      "type": "number",
+      "default": 1
+    },
+    "boss_name": {
+      "type": "string"
+    },
+    "boss_max_hp": {
+      "type": "number"
+    },
+    "prize_amount": {
+      "type": "number",
+      "default": 0
+    },
+    "attack_bonus": {
+      "type": "number",
+      "default": 0
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "won",
+        "lost"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "red"
+      ],
+      "default": "active"
+    },
+    "player_hp": {
+      "type": "number"
+    },
+    "boss_hp": {
+      "type": "number"
+    },
+    "elapsed_seconds": {
+      "type": "number"
+    },
+    "damage_dealt": {
+      "type": "number"
+    },
+    "reward_amount": {
+      "type": "number",
+      "default": 0
+    },
+    "reward_status": {
+      "type": "string",
+      "enum": [
+        "none",
+        "eligible",
+        "claimed"
+      ],
+      "enumColors": [
+        "gray",
+        "yellow",
+        "green"
+      ],
+      "default": "none"
+    },
+    "reward_tx_hash": {
+      "type": "string"
+    },
+    "claimed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "wallet_address",
+    "token_code",
+    "status"
+  ],
+  "rls": {
+    "read": null,
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
