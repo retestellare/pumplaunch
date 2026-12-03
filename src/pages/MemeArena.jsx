@@ -16,7 +16,6 @@ import { useRefreshTick } from '@/lib/appRefresh';
 import { toast } from '@/components/ui/use-toast';
 import { enrichArenaTokens, loadArenaTokens } from '@/lib/arena/tokens';
 import {
-  arenaPreflight,
   arenaStatus,
   cashOutRun,
   claimBattleReward,
@@ -24,7 +23,6 @@ import {
   finishBattle,
   startBattle,
 } from '@/lib/arena/api';
-import { payArenaEntry } from '@/lib/arena/entry';
 import { loadArenaLeaderboard } from '@/lib/arena/leaderboard';
 import { fmtAmount } from '@/lib/arena/format';
 import { ENTRY_COST, FALLBACK_BOSS } from '@/lib/arena/bosses';
@@ -92,7 +90,6 @@ export default function MemeArena() {
 
   const selected = tokens.find((t) => t.key === selectedKey) || tokens[0] || null;
   const heldCount = tokens.filter((t) => t.balance > 0).length;
-  const entry = status.entry_amount || ENTRY_COST;
   const lossesLeft = status.losses_left ?? 3;
   const outOfLosses = lossesLeft <= 0;
   const saved = status.saved_run || null;
@@ -109,46 +106,15 @@ export default function MemeArena() {
       return;
     }
     if (!wallet?.address) {
-      toast({ title: 'Connect a wallet', description: 'The entry is paid from your wallet, so it must be connected.' });
-      return;
-    }
-    if (selected.balance < entry) {
-      toast({
-        variant: 'destructive',
-        title: `You need ${fmtAmount(entry)} ${selected.symbol} to enter`,
-        description: `Your wallet holds ${fmtAmount(selected.balance)} ${selected.symbol}.`,
-      });
+      toast({ title: 'Connect a wallet', description: 'Your run is recorded against your wallet.' });
       return;
     }
 
     setStarting(true);
     try {
-      // 1. The arena checks both ends can honour the run before the wallet opens.
-      setStage('Checking the arena…');
-      const pre = await arenaPreflight({ wallet: wallet.address, token: selected });
-
-      // 2. The entry is paid on-chain, in the token being fought with.
-      setStage(`Approve ${fmtAmount(pre.entry_amount)} ${selected.symbol}…`);
-      const entryTxHash = await payArenaEntry({
-        wallet: wallet.address,
-        token: selected,
-        amount: pre.entry_amount,
-        poolAddress: pre.pool_address,
-      });
-
-      // 3. The server reads the payment back from Horizon before the run opens.
-      setStage('Verifying the payment…');
-      // The tokens have already left the wallet: a dropped answer is worth one
-      // more try, and the server answers a repeated payment with the same run.
-      let data = null;
-      for (let attempt = 0; attempt < 2 && !data; attempt += 1) {
-        try {
-          data = await startBattle({ wallet: wallet.address, token: selected, entryTxHash });
-        } catch (err) {
-          if (attempt === 1) throw err;
-          await new Promise((resolve) => setTimeout(resolve, 1500));
-        }
-      }
+      // Free entry: nothing leaves the wallet, so the run opens straight away.
+      setStage('Opening the run…');
+      const data = await startBattle({ wallet: wallet.address, token: selected });
       setRun({
         demo: false,
         token: selected,
@@ -501,7 +467,7 @@ export default function MemeArena() {
               ? stage || 'Preparing fight…'
               : outOfLosses
                 ? 'Daily loss limit reached'
-                : `Fight · ${entry} ${selected?.symbol || 'tokens'}`}
+                : `Fight · Level ${status.boss?.level || 1}`}
           </button>
           <button
             onClick={() => start(true)}
@@ -516,7 +482,7 @@ export default function MemeArena() {
               : 'Only defeats use a daily loss — wins, cash outs and saved runs are free.'}
           </p>
           <p className="text-center text-[10px] text-white/25">
-            Ranked fights are paid on-chain in the token you fight with — your wallet approves each entry.
+            Entry is free — only a defeat or timeout uses one of your three daily losses.
           </p>
         </div>
 
@@ -524,8 +490,8 @@ export default function MemeArena() {
 
         <p className="flex items-start gap-1.5 pb-2 text-[10px] leading-relaxed text-white/30">
           <Info size={12} className="mt-0.5 shrink-0" />
-          Real Stellar mainnet: your entry leaves your wallet for the arena pool, and prizes are paid back to
-          your wallet in the same token.
+          Stellar mainnet: entering costs nothing and a defeat never takes tokens from you. A run bank pays
+          out from the arena pool to your wallet, in the token you fought with.
         </p>
       </div>
     </PageLayout>

@@ -21,21 +21,8 @@ export async function arenaStatus(wallet) {
   }
 }
 
-// What the run will cost and where the entry goes, checked before the wallet
-// opens: the pool must be able to honour the run, and the wallet must hold it.
-export async function arenaPreflight({ wallet, token }) {
-  const proof = await getProof(wallet, 'arena');
-  return call('arenaBattle', {
-    action: 'preflight',
-    wallet,
-    proof,
-    token_code: token.asset_code,
-    token_id: token.id || '',
-  });
-}
-
-// The run opens only against a payment the server can find on the chain.
-export async function startBattle({ wallet, token, entryTxHash }) {
+// Entry is free: the run opens on the server, and nothing leaves the wallet.
+export async function startBattle({ wallet, token }) {
   const proof = await getProof(wallet, 'arena');
   return call('arenaBattle', {
     action: 'start',
@@ -43,7 +30,6 @@ export async function startBattle({ wallet, token, entryTxHash }) {
     proof,
     token_code: token.asset_code,
     token_id: token.id || '',
-    entry_tx_hash: entryTxHash,
   });
 }
 

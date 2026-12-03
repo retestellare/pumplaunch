@@ -11,17 +11,8 @@ import {
   defeatPayout,
   liveChangePct,
   publicBoss,
-  runMaxBank,
   weekKey,
 } from '../../shared/arena.ts';
-import {
-  HASH_RE,
-  poolAddress,
-  poolReadiness,
-  verifyEntryPayment,
-  walletLine,
-} from '../../shared/arenaOnchain.ts';
-
 // The arena's one write path: it opens a battle, closes it, and keeps the weekly
 // rankings. Every number a fight ends with is judged here, so a client can never
 // hand itself a win, a boss or a prize it did not earn.
@@ -220,8 +211,7 @@ export default async function (req: Request): Promise<Response> {
       action !== 'start' &&
       action !== 'finish' &&
       action !== 'continue' &&
-      action !== 'cash_out' &&
-      action !== 'preflight'
+      action !== 'cash_out'
     ) {
       return Response.json({ error: 'Unknown arena action' }, { status: 400 });
     }
@@ -230,53 +220,6 @@ export default async function (req: Request): Promise<Response> {
     }
     if (!proofIsValid(wallet, payload?.proof, 'arena')) {
       return Response.json({ error: 'This wallet has not unlocked the arena on this device' }, { status: 401 });
-    }
-
-    // Everything a player needs before their wallet opens: whether the run can be
-    // paid out at all, what the entry costs, and where it goes. The entry itself is
-    // checked again on start — this only keeps a wallet prompt from paying for a
-    // run the pool could not honour.
-    if (action === 'preflight') {
-      const tokenCode = String(payload?.token_code || '').trim();
-      if (!/^[A-Za-z0-9]{1,12}$/.test(tokenCode)) {
-        return Response.json({ error: 'Pick a token to fight with' }, { status: 400 });
-      }
-      const { used } = await lossesWindow(db, wallet);
-      if (used >= DAILY_LOSS_LIMIT) {
-        return Response.json(
-          {
-            error: `Daily loss limit reached — ${DAILY_LOSS_LIMIT} losses every 24 hours. Cash out any saved run or come back when the timer ends.`,
-          },
-          { status: 429 }
-        );
-      }
-      const token = await listedToken(db, tokenCode, String(payload?.token_id || ''));
-      if (!token?.issuer) {
-        return Response.json({ error: 'This token is not listed on Stellar Pump yet.' }, { status: 400 });
-      }
-      const fighter = await fighterRow(db, wallet, weekKey());
-      const boss = bossFor(fighter?.bosses_defeated || 0);
-      const pool = await poolReadiness(tokenCode, token.issuer, runMaxBank(boss.level));
-      if (!pool.ok) return Response.json({ error: pool.reason }, { status: 400 });
-      const { line, balance } = await walletLine(wallet, tokenCode, token.issuer);
-      if (!line) {
-        return Response.json({ error: `Your wallet does not hold ${tokenCode} yet.` }, { status: 400 });
-      }
-      if (balance < boss.entry) {
-        return Response.json(
-          { error: `The entry for this boss is ${boss.entry} ${tokenCode} — your wallet holds ${balance}.` },
-          { status: 400 }
-        );
-      }
-      return Response.json({
-        ready: true,
-        boss: publicBoss(boss),
-        entry_amount: boss.entry,
-        token_code: tokenCode,
-        token_issuer: token.issuer,
-        pool_address: poolAddress(),
-        pool_balance: pool.balance,
-      });
     }
 
     if (action === 'start') {
@@ -302,48 +245,12 @@ export default async function (req: Request): Promise<Response> {
         return Response.json({ error: 'This token is not listed on Stellar Pump yet.' }, { status: 400 });
       }
 
-      // The run is bought on-chain: the payment is read from Horizon, and one
-      // transaction can open exactly one run.
-      const entryHash = String(payload?.entry_tx_hash || '').trim().toLowerCase();
-      if (!HASH_RE.test(entryHash)) {
-        return Response.json({ error: 'The entry payment is missing.' }, { status: 400 });
-      }
-      const reused = rows(await db.BattleSession.filter({ entry_tx_hash: entryHash }, { limit: 1 }))[0];
-      if (reused) {
-        // The same request arriving twice — a retried submit, a reloaded page —
-        // gets the run that payment already opened rather than a second charge.
-        if (reused.wallet_address === wallet && reused.status === 'active') {
-          return Response.json({
-            session: reused,
-            boss: publicBoss(bossFor((reused.boss_level || 1) - 1)),
-            attack_bonus: reused.attack_bonus || 0,
-            bonuses: { holding: false, trending: false },
-          });
-        }
-        return Response.json({ error: 'That entry payment was already used for a run.' }, { status: 400 });
-      }
-
       const [held, fighter] = await Promise.all([
         heldTokenCount(wallet),
         fighterRow(db, wallet, weekKey()),
       ]);
       const defeated = fighter?.bosses_defeated || 0;
       const boss = bossFor(defeated);
-
-      const payment = await verifyEntryPayment({
-        hash: entryHash,
-        wallet,
-        code: tokenCode,
-        issuer: token.issuer,
-        minAmount: boss.entry,
-        pool: poolAddress(),
-      });
-      if (!payment.ok) return Response.json({ error: payment.error }, { status: 400 });
-
-      // The purse is paid from the pool's own balance: a run it cannot cover is
-      // never opened, so an entry is never taken for a prize that cannot land.
-      const pool = await poolReadiness(tokenCode, token.issuer, runMaxBank(boss.level));
-      if (!pool.ok) return Response.json({ error: pool.reason }, { status: 400 });
 
       const change = await liveChangePct(tokenCode, token.issuer);
       const attackBonus = (held >= 2 ? 0.1 : 0) + (change != null && change > 0 ? 0.2 : 0);
@@ -354,9 +261,7 @@ export default async function (req: Request): Promise<Response> {
         token_issuer: token.issuer,
         token_id: token?.id || tokenId || '',
         demo: false,
-        entry_amount: boss.entry,
-        entry_tx_hash: entryHash,
-        entry_verified: true,
+        entry_amount: 0,
         boss_level: boss.level,
         boss_name: boss.name,
         boss_max_hp: boss.hp,
@@ -370,20 +275,6 @@ export default async function (req: Request): Promise<Response> {
         payout_percent: 0,
         created_at: new Date().toISOString(),
       });
-
-      // Two requests carrying the same payment can land together: the older row
-      // keeps the run, the newer one is dropped.
-      const same = rows(await db.BattleSession.filter({ entry_tx_hash: entryHash }, { limit: 5 }));
-      if (same.length > 1) {
-        const keep = same.sort(
-          (a: any, b: any) =>
-            new Date(a.created_date || 0).getTime() - new Date(b.created_date || 0).getTime()
-        )[0];
-        if (keep?.id !== session.id) {
-          await db.BattleSession.delete(session.id).catch(() => {});
-          return Response.json({ error: 'That entry payment was already used for a run.' }, { status: 400 });
-        }
-      }
 
       return Response.json({
         session,
