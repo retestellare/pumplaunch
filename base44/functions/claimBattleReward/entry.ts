@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { ADDRESS_RE, proofIsValid } from '../../shared/walletProof.ts';
-import { MAX_RUN_PAYOUT } from '../../shared/arena.ts';
+import { roundTokens, runCapTokens } from '../../shared/arena.ts';
 import { acquireLock, releaseLock } from '../../shared/plunch.ts';
 import {
   payoutLanded,
@@ -53,7 +53,7 @@ export default async function (req: Request): Promise<Response> {
     }
 
     const code = String(session.token_code || '');
-    const amount = Math.min(Math.floor(session.reward_amount), MAX_RUN_PAYOUT);
+    const amount = Math.min(roundTokens(session.reward_amount), runCapTokens(session.price_xlm));
 
     // An already-paid run answers with the payment it made: a second claim is a
     // receipt, never a second transfer.

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Swords, Play, Info, Loader2 } from 'lucide-react';
+import { Swords, Play, Info, Loader2, Coins } from 'lucide-react';
 import PageLayout from '@/components/PageLayout';
 import WalletButton from '@/components/WalletButton';
 import ArenaTokenList from '@/components/arena/ArenaTokenList';
@@ -25,7 +25,7 @@ import {
 } from '@/lib/arena/api';
 import { loadArenaLeaderboard } from '@/lib/arena/leaderboard';
 import { fmtAmount } from '@/lib/arena/format';
-import { ENTRY_COST, FALLBACK_BOSS } from '@/lib/arena/bosses';
+import { ENTRY_XLM, FALLBACK_BOSS, tokensForXlm } from '@/lib/arena/bosses';
 
 export default function MemeArena() {
   const { wallet } = useWallet();
@@ -34,7 +34,7 @@ export default function MemeArena() {
   const [tokens, setTokens] = useState([]);
   const [loadingTokens, setLoadingTokens] = useState(true);
   const [selectedKey, setSelectedKey] = useState(null);
-  const [status, setStatus] = useState({ boss: FALLBACK_BOSS, defeated: 0, entry_amount: ENTRY_COST, losses_left: 3 });
+  const [status, setStatus] = useState({ boss: FALLBACK_BOSS, defeated: 0, entry_amount: ENTRY_XLM, losses_left: 3 });
   const [board, setBoard] = useState({ fighters: [], tokens: [] });
 
   const [phase, setPhase] = useState('select');
@@ -57,9 +57,19 @@ export default function MemeArena() {
         setTokens(rows);
         setSelectedKey((key) => (rows.some((r) => r.key === key) ? key : rows[0]?.key || null));
         setLoadingTokens(false);
-        enrichArenaTokens(rows, (key, change) => {
+        enrichArenaTokens(rows, (key, patch) => {
           if (!alive) return;
-          setTokens((prev) => prev.map((t) => (t.key === key ? { ...t, change_24h: change } : t)));
+          setTokens((prev) =>
+            prev.map((t) =>
+              t.key === key
+                ? {
+                    ...t,
+                    price: patch.price > 0 ? patch.price : t.price,
+                    change_24h: patch.change24h ?? t.change_24h,
+                  }
+                : t
+            )
+          );
         });
       })
       .catch(() => {
@@ -90,6 +100,8 @@ export default function MemeArena() {
 
   const selected = tokens.find((t) => t.key === selectedKey) || tokens[0] || null;
   const heldCount = tokens.filter((t) => t.balance > 0).length;
+  // What the 0.01 XLM a fight is valued at comes to in the chosen fighter.
+  const entryEquivalent = selected?.price > 0 ? tokensForXlm(ENTRY_XLM, selected.price) : 0;
   const lossesLeft = status.losses_left ?? 3;
   const outOfLosses = lossesLeft <= 0;
   const saved = status.saved_run || null;
@@ -437,7 +449,7 @@ export default function MemeArena() {
           onCashOut={cashOutSaved}
         />
 
-        <BossCard boss={status.boss} defeated={status.defeated || 0} />
+        <BossCard boss={status.boss} defeated={status.defeated || 0} token={selected} />
 
         <section>
           <div className="mb-2 flex items-center justify-between">
@@ -455,6 +467,17 @@ export default function MemeArena() {
         </section>
 
         <BonusChips holding={heldCount >= 2} trending={(selected?.change_24h || 0) > 0} />
+
+        <div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 rounded-xl border border-[#1B2620] bg-[#0E1411] px-3 py-2 text-center text-[10px] text-white/45">
+          <Coins size={12} className="text-[#10B981]" />
+          A fight is valued at <span className="font-black text-white/75">{ENTRY_XLM} XLM</span>
+          {entryEquivalent > 0 && (
+            <span className="font-black text-[#10B981]">
+              ≈ {fmtAmount(entryEquivalent)} ${selected.symbol}
+            </span>
+          )}
+          <span className="text-white/25">· entry is free</span>
+        </div>
 
         <div className="space-y-2">
           <button

@@ -1,6 +1,6 @@
 import { base44 } from '@/api/base44Client';
 import { getProof } from '@/lib/walletProof';
-import { ENTRY_COST, FALLBACK_BOSS } from './bosses';
+import { ENTRY_XLM, FALLBACK_BOSS } from './bosses';
 
 // Every arena call goes through here: one place for the wallet proof the server
 // requires before it records a battle, and one place that turns a failed call
@@ -13,11 +13,11 @@ async function call(name, payload) {
 }
 
 export async function arenaStatus(wallet) {
-  if (!wallet) return { boss: FALLBACK_BOSS, defeated: 0, entry_amount: ENTRY_COST, reset_at: null, saved_run: null };
+  if (!wallet) return { boss: FALLBACK_BOSS, defeated: 0, entry_amount: ENTRY_XLM, reset_at: null, saved_run: null };
   try {
     return await call('arenaBattle', { action: 'status', wallet });
   } catch {
-    return { boss: FALLBACK_BOSS, defeated: 0, entry_amount: ENTRY_COST, reset_at: null, saved_run: null };
+    return { boss: FALLBACK_BOSS, defeated: 0, entry_amount: ENTRY_XLM, reset_at: null, saved_run: null };
   }
 }
 

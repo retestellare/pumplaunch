@@ -1,8 +1,13 @@
-import { DIFFICULTY_LABEL } from '@/lib/arena/format';
+import { DIFFICULTY_LABEL, fmtAmount } from '@/lib/arena/format';
+import { tokensForXlm } from '@/lib/arena/bosses';
 
-// The boss on deck: level, difficulty, HP and what a win is worth.
-export default function BossCard({ boss, defeated = 0 }) {
+// The boss on deck: level, difficulty, HP and what a win is worth — always in
+// XLM, with the fighter's own token equivalent beside it.
+export default function BossCard({ boss, defeated = 0, token }) {
   const difficulty = DIFFICULTY_LABEL[Math.min(boss.level - 1, DIFFICULTY_LABEL.length - 1)];
+  const prizeXlm = boss.prize_xlm ?? 0;
+  const equivalent = token?.price > 0 ? tokensForXlm(prizeXlm, token.price) : 0;
+
   return (
     <div className="rounded-2xl border border-[#1B2620] bg-[#0E1411] p-4">
       <div className="flex items-center justify-between">
@@ -18,8 +23,13 @@ export default function BossCard({ boss, defeated = 0 }) {
           </div>
         </div>
         <div className="text-right shrink-0">
-          <div className="text-[9px] uppercase tracking-[.16em] text-white/35">Prize</div>
-          <div className="text-sm font-black text-[#10B981]">{boss.prize.toLocaleString()}</div>
+          <div className="text-[9px] uppercase tracking-[.16em] text-white/35">Purse</div>
+          <div className="text-sm font-black text-[#10B981]">{fmtAmount(prizeXlm)} XLM</div>
+          {equivalent > 0 && (
+            <div className="text-[9px] font-bold tabular-nums text-white/35">
+              ≈ {fmtAmount(equivalent)} ${token.symbol}
+            </div>
+          )}
         </div>
       </div>
 

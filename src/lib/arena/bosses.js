@@ -6,9 +6,19 @@ export const FALLBACK_BOSS = {
   hp: 900,
   damage: 11,
   interval: 2800,
-  prize: 20,
-  entry: 10,
+  entry_xlm: 0.01,
+  prize_xlm: 0.02,
+  entry: null,
+  prize: null,
   color: '#ef4444',
 };
 
-export const ENTRY_COST = FALLBACK_BOSS.entry;
+// Every fight is valued at this much XLM, whatever the fighter's price.
+export const ENTRY_XLM = FALLBACK_BOSS.entry_xlm;
+
+// What an XLM figure is worth in a token, for showing the equivalent before the
+// fight starts. The server does the same sum when it opens the run.
+export function tokensForXlm(xlm, priceXlm) {
+  if (!(xlm > 0) || !(priceXlm > 0)) return 0;
+  return Math.max(0.0000001, Math.round((xlm / priceXlm) * 1e7) / 1e7);
+}

@@ -14,9 +14,14 @@ export type Boss = {
 };
 
 // One boss per win: a player who has beaten three this week meets the fourth.
-// The stake and the purse stay in token-sized amounts: a level costs 10 to 50
-// to enter and pays 20 up to 150, so a win is worth twice the stake and the
-// ladder never inflates the economy.
+// The ladder keeps its own figures in units — a level costs 10 to 50 and pays 20
+// up to 150 — but those units are priced in XLM, never in the fighter's tokens:
+// one unit is a tenth of the 0.01 XLM entry, so level 1 costs 0.01 XLM and pays
+// 0.02 whatever the token is worth, and an expensive fighter is no longer a
+// jackpot for the pool.
+export const ENTRY_XLM = 0.01;
+const UNIT_XLM = ENTRY_XLM / 10;
+
 export const BOSSES: Boss[] = [
   { level: 1, name: 'MEGA WHALE', hp: 900, damage: 11, interval: 2800, prize: 20, entry: 10, color: '#ef4444' },
   { level: 2, name: 'RUG PULLER', hp: 1250, damage: 14, interval: 2500, prize: 40, entry: 20, color: '#f97316' },
@@ -25,7 +30,7 @@ export const BOSSES: Boss[] = [
   { level: 5, name: 'BEAR KING', hp: 2600, damage: 24, interval: 1900, prize: 150, entry: 50, color: '#e11d48' },
 ];
 
-export const ENTRY_AMOUNT = BOSSES[0].entry;
+export const ENTRY_AMOUNT = ENTRY_XLM;
 export const BATTLE_SECONDS = 60;
 // Three losses per wallet per rolling 24 hours. Only a defeat counts — a win, a
 // cash out, or a run left saved between bosses costs nothing, so a player on a
@@ -34,9 +39,28 @@ export const DAILY_LOSS_LIMIT = 3;
 // A run that ends in defeat still pays half the bank it built.
 export const DEFEAT_PAYOUT_PERCENT = 50;
 // Every payout leaves the pool wallet, so one run can never be worth more than
-// this whatever a record says. The ladder tops out well below it (380 for a run
-// that starts at level 1), so the ceiling only ever catches corrupt data.
-export const MAX_RUN_PAYOUT = 500;
+// this many XLM whatever a record says. The ladder tops out well below it (0.38
+// XLM for a run that starts at level 1), so the ceiling only catches bad data.
+export const MAX_RUN_PAYOUT_XLM = 0.5;
+
+// Token amounts are recorded to Stellar's seven decimals: a 0.02 XLM purse in an
+// expensive token is a fraction of a token, and flooring it would erase it.
+export function roundTokens(n: number): number {
+  const v = Number.isFinite(n) ? n : 0;
+  return Math.round(v * 1e7) / 1e7;
+}
+
+// What `xlm` is worth in a token trading at `priceXlm` XLM each.
+export function tokensForXlm(xlm: number, priceXlm: number): number {
+  if (!(xlm > 0) || !(priceXlm > 0)) return 0;
+  return Math.max(1e-7, roundTokens(xlm / priceXlm));
+}
+
+// The token ceiling for one run, so the XLM cap holds at any price.
+export function runCapTokens(priceXlm: number): number {
+  if (!(priceXlm > 0)) return Number.MAX_SAFE_INTEGER;
+  return Math.max(1, Math.floor(MAX_RUN_PAYOUT_XLM / priceXlm));
+}
 
 // The most a run starting at this level can bank: the purses of the boss it faces
 // and every boss above it. The pool must hold this much before a player is
@@ -48,7 +72,7 @@ export function runMaxBank(startLevel: number): number {
 
 export function defeatPayout(bank: number, levelsBeaten: number): number {
   if (!levelsBeaten || !bank || bank <= 0) return 0;
-  return Math.floor(bank * (DEFEAT_PAYOUT_PERCENT / 100));
+  return roundTokens(bank * (DEFEAT_PAYOUT_PERCENT / 100));
 }
 // A win must at least take a couple of seconds and deal the boss's whole health
 // bar in damage; anything faster or lighter is not a real fight.
@@ -60,16 +84,22 @@ export function bossFor(defeated: number): Boss {
 }
 
 // What the client is allowed to know about the boss before the fight starts.
-export function publicBoss(boss: Boss) {
+// The XLM figures are the truth; the token amounts are those figures converted
+// at the fighter's price, and stay null while no market price is known.
+export function publicBoss(boss: Boss, priceXlm?: number | null) {
+  const entryXlm = roundTokens(boss.entry * UNIT_XLM);
+  const prizeXlm = roundTokens(boss.prize * UNIT_XLM);
   return {
     level: boss.level,
     name: boss.name,
     hp: boss.hp,
     damage: boss.damage,
     interval: boss.interval,
-    prize: boss.prize,
-    entry: boss.entry,
     color: boss.color,
+    entry_xlm: entryXlm,
+    prize_xlm: prizeXlm,
+    entry: priceXlm ? tokensForXlm(entryXlm, priceXlm) : null,
+    prize: priceXlm ? tokensForXlm(prizeXlm, priceXlm) : null,
   };
 }
 
@@ -105,12 +135,21 @@ function median(values: number[]): number {
 
 // The token's own 24h move, read from the fills the same way the app's market
 // screens do, so the trending bonus matches the percentage a player sees.
-export async function liveChangePct(code: string, issuer: string): Promise<number | null> {
+// Horizon wants the side on every asset parameter — base_asset_type,
+// base_asset_code, base_asset_issuer. One missing prefix and it answers 400.
+function assetQuery(prefix: string, code: string, issuer: string): string {
   const type = code.length <= 4 ? 'credit_alphanum4' : 'credit_alphanum12';
-  const side = `asset_type=${type}&asset_code=${encodeURIComponent(code)}&asset_issuer=${encodeURIComponent(issuer)}`;
+  return `${prefix}asset_type=${type}&${prefix}asset_code=${encodeURIComponent(code)}&${prefix}asset_issuer=${encodeURIComponent(issuer)}`;
+}
+
+export async function liveChangePct(code: string, issuer: string): Promise<number | null> {
   const [base, counter] = await Promise.all([
-    fetchTrades(`https://horizon.stellar.org/trades?base_${side}&counter_asset_type=native&limit=20&order=desc`),
-    fetchTrades(`https://horizon.stellar.org/trades?counter_${side}&base_asset_type=native&limit=20&order=desc`),
+    fetchTrades(
+      `https://horizon.stellar.org/trades?${assetQuery('base_', code, issuer)}&counter_asset_type=native&limit=20&order=desc`
+    ),
+    fetchTrades(
+      `https://horizon.stellar.org/trades?${assetQuery('counter_', code, issuer)}&base_asset_type=native&limit=20&order=desc`
+    ),
   ]);
 
   const cutoff = Date.now() - 86400000;
@@ -132,4 +171,52 @@ export async function liveChangePct(code: string, issuer: string): Promise<numbe
   const end = median(prices.slice(-half));
   if (!start) return null;
   return ((end - start) / start) * 100;
+}
+
+// The token's price in XLM: its newest fills, and failing that the middle of its
+// XLM order book. A fight is valued in XLM and paid in tokens, so the server
+// needs this rate before it can open a run or bank a purse.
+export async function tokenPriceXlm(code: string, issuer: string): Promise<number | null> {
+  const [base, counter] = await Promise.all([
+    fetchTrades(
+      `https://horizon.stellar.org/trades?${assetQuery('base_', code, issuer)}&counter_asset_type=native&limit=10&order=desc`
+    ),
+    fetchTrades(
+      `https://horizon.stellar.org/trades?${assetQuery('counter_', code, issuer)}&base_asset_type=native&limit=10&order=desc`
+    ),
+  ]);
+  const prices = [...base, ...counter]
+    .sort((a, b) => new Date(b.ledger_close_time).getTime() - new Date(a.ledger_close_time).getTime())
+    .slice(0, 6)
+    .map((t) => {
+      const n = parseFloat(t.price?.n);
+      const d = parseFloat(t.price?.d);
+      if (!n || !d) return 0;
+      const isTokenBase = t.base_asset_code === code && t.base_asset_issuer === issuer;
+      return isTokenBase ? n / d : d / n;
+    })
+    .filter((p) => p > 0);
+  if (prices.length) return median(prices);
+
+  // No fills yet: a pool can still hold XLM against the token, and its book
+  // quotes a price a player can actually trade at.
+  try {
+    const [asks, bids] = await Promise.all([
+      fetch(
+        `https://horizon.stellar.org/order_book?${assetQuery('selling_', code, issuer)}&buying_asset_type=native&limit=5`,
+        { signal: AbortSignal.timeout(6000) }
+      ).then((r) => (r.ok ? r.json() : null)),
+      fetch(
+        `https://horizon.stellar.org/order_book?selling_asset_type=native&${assetQuery('buying_', code, issuer)}&limit=5`,
+        { signal: AbortSignal.timeout(6000) }
+      ).then((r) => (r.ok ? r.json() : null)),
+    ]);
+    const sell = parseFloat(asks?.bids?.[0]?.price) || 0; // XLM per token
+    const buy = parseFloat(bids?.asks?.[0]?.price) || 0; // tokens per XLM
+    const quoted = [sell, buy > 0 ? 1 / buy : 0].filter((p) => p > 0);
+    if (!quoted.length) return null;
+    return quoted.reduce((a, b) => a + b, 0) / quoted.length;
+  } catch {
+    return null;
+  }
 }

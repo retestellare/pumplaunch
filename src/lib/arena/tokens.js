@@ -73,7 +73,9 @@ export async function enrichArenaTokens(rows, onRow) {
   await mapLimit(movers, ENRICH_CONCURRENCY, async (row) => {
     try {
       const stats = await fetchAssetStats(row.asset_code, row.issuer, { quotes: ['xlm'], limit: 20 });
-      if (stats?.change24h != null) onRow(row.key, stats.change24h);
+      // The price is what the fight's XLM value converts to, so it travels with
+      // the 24h reading.
+      if (stats) onRow(row.key, { price: stats.lastPrice || 0, change24h: stats.change24h });
     } catch {
       /* keep the listing's own figure */
     }

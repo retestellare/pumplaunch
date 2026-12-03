@@ -46,7 +46,7 @@ export default function ArenaRunPanel({
           <div className="shrink-0 text-right">
             <div className="text-[9px] font-black uppercase tracking-[.16em] text-white/30">Purse</div>
             <div className="text-[12px] font-black tabular-nums text-[#10B981]">
-              {nextBoss ? `+${fmtAmount(nextBoss.prize)}` : '—'}
+              {nextBoss?.prize > 0 ? `+${fmtAmount(nextBoss.prize)} ${symbol}` : '—'}
             </div>
           </div>
         </div>

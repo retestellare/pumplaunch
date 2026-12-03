@@ -20,7 +20,7 @@
     },
     "entry_amount": {
       "type": "number",
-      "default": 10
+      "default": 0
     },
     "entry_tx_hash": {
       "type": "string"
@@ -28,6 +28,9 @@
     "entry_verified": {
       "type": "boolean",
       "default": false
+    },
+    "price_xlm": {
+      "type": "number"
     },
     "boss_level": {
       "type": "number",

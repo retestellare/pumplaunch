@@ -5,12 +5,14 @@ import {
   BATTLE_SECONDS,
   DAILY_LOSS_LIMIT,
   DEFEAT_PAYOUT_PERCENT,
-  MAX_RUN_PAYOUT,
   MIN_WIN_SECONDS,
   bossFor,
   defeatPayout,
   liveChangePct,
   publicBoss,
+  roundTokens,
+  runCapTokens,
+  tokenPriceXlm,
   weekKey,
 } from '../../shared/arena.ts';
 // The arena's one write path: it opens a battle, closes it, and keeps the weekly
@@ -175,12 +177,12 @@ export default async function (req: Request): Promise<Response> {
     if (action === 'status') {
       const week = weekKey();
       if (!ADDRESS_RE.test(wallet)) {
-        const first = bossFor(0);
+        const first = publicBoss(bossFor(0));
         return Response.json({
           week,
           defeated: 0,
-          boss: publicBoss(first),
-          entry_amount: first.entry,
+          boss: first,
+          entry_amount: first.entry_xlm,
           losses_left: DAILY_LOSS_LIMIT,
           reset_at: null,
           saved_run: null,
@@ -188,7 +190,7 @@ export default async function (req: Request): Promise<Response> {
       }
       const fighter = await fighterRow(db, wallet, week);
       const defeated = fighter?.bosses_defeated || 0;
-      const onDeck = bossFor(defeated);
+      const onDeck = publicBoss(bossFor(defeated));
       const [{ used, resetAt }, saved] = await Promise.all([
         lossesWindow(db, wallet),
         savedRun(db, wallet),
@@ -196,8 +198,8 @@ export default async function (req: Request): Promise<Response> {
       return Response.json({
         week,
         defeated,
-        boss: publicBoss(onDeck),
-        entry_amount: onDeck.entry,
+        boss: onDeck,
+        entry_amount: onDeck.entry_xlm,
         battles: fighter?.battles || 0,
         wins: fighter?.wins || 0,
         losses_used: used,
@@ -255,17 +257,29 @@ export default async function (req: Request): Promise<Response> {
       const change = await liveChangePct(tokenCode, token.issuer);
       const attackBonus = (held >= 2 ? 0.1 : 0) + (change != null && change > 0 ? 0.2 : 0);
 
+      // A run is valued in XLM: the entry is 0.01 XLM and the purse 0.02, held
+      // in the fighter's own tokens at its live rate. No rate, no run.
+      const price = await tokenPriceXlm(tokenCode, token.issuer);
+      if (!price) {
+        return Response.json(
+          { error: 'This token has no XLM price yet, so a fight cannot be valued in it. Pick another fighter.' },
+          { status: 400 }
+        );
+      }
+      const view = publicBoss(boss, price);
+
       const session = await db.BattleSession.create({
         wallet_address: wallet,
         token_code: tokenCode,
         token_issuer: token.issuer,
         token_id: token?.id || tokenId || '',
         demo: false,
-        entry_amount: 0,
+        entry_amount: view.entry,
         boss_level: boss.level,
         boss_name: boss.name,
         boss_max_hp: boss.hp,
-        prize_amount: boss.prize,
+        prize_amount: view.prize,
+        price_xlm: price,
         attack_bonus: attackBonus,
         status: 'active',
         player_hp: 100,
@@ -278,7 +292,7 @@ export default async function (req: Request): Promise<Response> {
 
       return Response.json({
         session,
-        boss: publicBoss(boss),
+        boss: view,
         attack_bonus: attackBonus,
         bonuses: { holding: held >= 2, trending: change != null && change > 0 },
       });
@@ -304,14 +318,28 @@ export default async function (req: Request): Promise<Response> {
         return Response.json({ error: 'The ladder is cleared — cash out' }, { status: 400 });
       }
       const boss = bossFor(beaten);
+      // A run opened before this pricing keeps its own level and bank; only the
+      // purses it has not won yet are valued the new way.
+      const price =
+        session.price_xlm > 0
+          ? session.price_xlm
+          : await tokenPriceXlm(session.token_code, session.token_issuer);
+      if (!price) {
+        return Response.json(
+          { error: 'This token has no XLM price right now, so the next purse cannot be valued. Cash out instead.' },
+          { status: 400 }
+        );
+      }
+      const view = publicBoss(boss, price);
       const nextFight = {
         status: 'active',
         boss_level: boss.level,
         boss_name: boss.name,
         boss_max_hp: boss.hp,
         boss_hp: boss.hp,
-        prize_amount: boss.prize,
-        entry_amount: boss.entry,
+        prize_amount: view.prize,
+        entry_amount: view.entry,
+        price_xlm: price,
         player_hp: 100,
         elapsed_seconds: 0,
         damage_dealt: 0,
@@ -319,7 +347,7 @@ export default async function (req: Request): Promise<Response> {
       const updated = await db.BattleSession.update(session.id, nextFight);
       return Response.json({
         session: { ...session, ...nextFight, ...(updated || {}) },
-        boss: publicBoss(boss),
+        boss: view,
         attack_bonus: session.attack_bonus || 0,
         can_continue: boss.level < BOSSES.length,
       });
@@ -331,11 +359,11 @@ export default async function (req: Request): Promise<Response> {
       if (session.status !== 'between') {
         return Response.json({ error: 'This run is not waiting on a decision' }, { status: 400 });
       }
-      const bank = Math.floor(session.run_bank || 0);
-      if (bank <= 0) return Response.json({ error: 'The run bank is empty' }, { status: 400 });
+      const bank = roundTokens(session.run_bank || 0);
+      if (!(bank > 0)) return Response.json({ error: 'The run bank is empty' }, { status: 400 });
       const cashPatch = {
         status: 'won',
-        reward_amount: Math.min(bank, MAX_RUN_PAYOUT),
+        reward_amount: Math.min(bank, runCapTokens(session.price_xlm)),
         reward_status: 'eligible',
         payout_percent: 100,
         ended_at: new Date().toISOString(),
@@ -350,7 +378,7 @@ export default async function (req: Request): Promise<Response> {
       const onDeck = session.status === 'between' ? bossFor(session.boss_level || 1) : null;
       return Response.json({
         session,
-        boss: onDeck ? publicBoss(onDeck) : null,
+        boss: onDeck ? publicBoss(onDeck, session.price_xlm) : null,
         can_continue: !!onDeck && (session.boss_level || 1) < BOSSES.length,
       });
     }
@@ -388,7 +416,10 @@ export default async function (req: Request): Promise<Response> {
       patch = {
         ...fight,
         status: 'between',
-        run_bank: Math.min(MAX_RUN_PAYOUT, bank + (session.prize_amount || 0)),
+        run_bank: Math.min(
+          runCapTokens(session.price_xlm),
+          roundTokens(bank + (session.prize_amount || 0))
+        ),
         levels_beaten: levelsBeaten + 1,
         reward_amount: 0,
         reward_status: 'none',
@@ -425,7 +456,7 @@ export default async function (req: Request): Promise<Response> {
     const beaten = session.boss_level || 1;
     return Response.json({
       session: { ...session, ...patch, ...(updated || {}) },
-      boss: won ? publicBoss(bossFor(beaten)) : null,
+      boss: won ? publicBoss(bossFor(beaten), session.price_xlm) : null,
       can_continue: won && beaten < BOSSES.length,
     });
   } catch (error) {
