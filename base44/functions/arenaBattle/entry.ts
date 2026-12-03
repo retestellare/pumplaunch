@@ -1,9 +1,13 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { ADDRESS_RE, proofIsValid } from '../../shared/walletProof.ts';
 import {
-  MIN_WIN_SECONDS,
+  BOSSES,
   BATTLE_SECONDS,
+  DAILY_RUN_LIMIT,
+  DEFEAT_PAYOUT_PERCENT,
+  MIN_WIN_SECONDS,
   bossFor,
+  defeatPayout,
   liveChangePct,
   publicBoss,
   weekKey,
@@ -42,6 +46,20 @@ async function heldTokenCount(wallet: string): Promise<number> {
 async function fighterRow(db: any, wallet: string, week: string) {
   const found = await db.ArenaLeaderboard.filter({ kind: 'fighter', week_key: week, wallet_address: wallet });
   return rows(found)[0] || null;
+}
+
+// Runs opened in the last 24 hours, newest first. The limit is small, so the
+// newest few records are enough to know whether the wallet is spent.
+async function runsUsed(db: any, wallet: string): Promise<number> {
+  const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+  const found = await db.BattleSession.filter(
+    { wallet_address: wallet, demo: false },
+    { sort: '-created_at', limit: DAILY_RUN_LIMIT }
+  );
+  return rows(found).filter((s: any) => {
+    const at = new Date(s.created_at || s.created_date).getTime();
+    return Number.isFinite(at) && at >= cutoff;
+  }).length;
 }
 
 async function bumpLeaderboard(db: any, { wallet, tokenCode, won, damage, prize }: any) {
@@ -109,11 +127,18 @@ export default async function (req: Request): Promise<Response> {
       const week = weekKey();
       if (!ADDRESS_RE.test(wallet)) {
         const first = bossFor(0);
-        return Response.json({ week, defeated: 0, boss: publicBoss(first), entry_amount: first.entry });
+        return Response.json({
+          week,
+          defeated: 0,
+          boss: publicBoss(first),
+          entry_amount: first.entry,
+          runs_left: DAILY_RUN_LIMIT,
+        });
       }
       const fighter = await fighterRow(db, wallet, week);
       const defeated = fighter?.bosses_defeated || 0;
       const onDeck = bossFor(defeated);
+      const used = await runsUsed(db, wallet);
       return Response.json({
         week,
         defeated,
@@ -121,10 +146,12 @@ export default async function (req: Request): Promise<Response> {
         entry_amount: onDeck.entry,
         battles: fighter?.battles || 0,
         wins: fighter?.wins || 0,
+        runs_used: used,
+        runs_left: Math.max(0, DAILY_RUN_LIMIT - used),
       });
     }
 
-    if (action !== 'start' && action !== 'finish') {
+    if (action !== 'start' && action !== 'finish' && action !== 'continue' && action !== 'cash_out') {
       return Response.json({ error: 'Unknown arena action' }, { status: 400 });
     }
     if (!ADDRESS_RE.test(wallet)) {
@@ -138,6 +165,14 @@ export default async function (req: Request): Promise<Response> {
       const tokenCode = String(payload?.token_code || '').trim();
       if (!/^[A-Za-z0-9]{1,12}$/.test(tokenCode)) {
         return Response.json({ error: 'Pick a token to fight with' }, { status: 400 });
+      }
+
+      const used = await runsUsed(db, wallet);
+      if (used >= DAILY_RUN_LIMIT) {
+        return Response.json(
+          { error: `Daily limit reached — ${DAILY_RUN_LIMIT} runs every 24 hours` },
+          { status: 429 }
+        );
       }
 
       const tokenId = String(payload?.token_id || '');
@@ -168,6 +203,9 @@ export default async function (req: Request): Promise<Response> {
         status: 'active',
         player_hp: 100,
         boss_hp: boss.hp,
+        run_bank: 0,
+        levels_beaten: 0,
+        payout_percent: 0,
         created_at: new Date().toISOString(),
       });
 
@@ -179,7 +217,7 @@ export default async function (req: Request): Promise<Response> {
       });
     }
 
-    // finish
+    // Every other action works on one run record.
     const sessionId = String(payload?.session_id || '');
     const session = sessionId
       ? await db.BattleSession.get(sessionId).catch(() => null)
@@ -188,9 +226,67 @@ export default async function (req: Request): Promise<Response> {
     if (session.wallet_address !== wallet) {
       return Response.json({ error: 'That battle belongs to another wallet' }, { status: 403 });
     }
+
+    // Push the same run on to the next boss, bank untouched.
+    if (action === 'continue') {
+      if (session.status !== 'between') {
+        return Response.json({ error: 'This run is not waiting on a decision' }, { status: 400 });
+      }
+      const beaten = session.boss_level || 1;
+      if (beaten >= BOSSES.length) {
+        return Response.json({ error: 'The ladder is cleared — cash out' }, { status: 400 });
+      }
+      const boss = bossFor(beaten);
+      const nextFight = {
+        status: 'active',
+        boss_level: boss.level,
+        boss_name: boss.name,
+        boss_max_hp: boss.hp,
+        boss_hp: boss.hp,
+        prize_amount: boss.prize,
+        entry_amount: boss.entry,
+        player_hp: 100,
+        elapsed_seconds: 0,
+        damage_dealt: 0,
+      };
+      const updated = await db.BattleSession.update(session.id, nextFight);
+      return Response.json({
+        session: { ...session, ...nextFight, ...(updated || {}) },
+        boss: publicBoss(boss),
+        attack_bonus: session.attack_bonus || 0,
+        can_continue: boss.level < BOSSES.length,
+      });
+    }
+
+    // Cash out the whole bank and close the run. The payout is claimed through
+    // claimBattleReward like every other reward.
+    if (action === 'cash_out') {
+      if (session.status !== 'between') {
+        return Response.json({ error: 'This run is not waiting on a decision' }, { status: 400 });
+      }
+      const bank = Math.floor(session.run_bank || 0);
+      if (bank <= 0) return Response.json({ error: 'The run bank is empty' }, { status: 400 });
+      const cashPatch = {
+        status: 'won',
+        reward_amount: bank,
+        reward_status: 'eligible',
+        payout_percent: 100,
+        ended_at: new Date().toISOString(),
+      };
+      const updated = await db.BattleSession.update(session.id, cashPatch);
+      return Response.json({ session: { ...session, ...cashPatch, ...(updated || {}) } });
+    }
+
     // Closing an already-closed battle answers with what is on record, so a
     // retried request never counts twice.
-    if (session.status !== 'active') return Response.json({ session });
+    if (session.status !== 'active') {
+      const onDeck = session.status === 'between' ? bossFor(session.boss_level || 1) : null;
+      return Response.json({
+        session,
+        boss: onDeck ? publicBoss(onDeck) : null,
+        can_continue: !!onDeck && (session.boss_level || 1) < BOSSES.length,
+      });
+    }
 
     const bossHp = num(payload?.boss_hp);
     const playerHp = num(payload?.player_hp);
@@ -208,15 +304,42 @@ export default async function (req: Request): Promise<Response> {
     const won =
       cleanBossHp === 0 && cleanElapsed >= MIN_WIN_SECONDS && cleanDamage >= maxHp;
 
-    const patch = {
-      status: won ? 'won' : 'lost',
+    const fight = {
       player_hp: Math.max(0, Math.min(100, Math.round(playerHp))),
       boss_hp: cleanBossHp,
       elapsed_seconds: Math.round(cleanElapsed * 10) / 10,
       damage_dealt: cleanDamage,
-      reward_amount: won ? session.prize_amount || 0 : 0,
-      reward_status: won ? 'eligible' : 'none',
     };
+    const levelsBeaten = session.levels_beaten || 0;
+    const bank = session.run_bank || 0;
+
+    // A win banks the purse and leaves the run open: the player either cashes
+    // the whole bank out or pushes on to the next boss. A loss ends the run and
+    // leaves half the bank claimable — nothing at all if no boss ever fell.
+    let patch: any;
+    if (won) {
+      patch = {
+        ...fight,
+        status: 'between',
+        run_bank: bank + (session.prize_amount || 0),
+        levels_beaten: levelsBeaten + 1,
+        reward_amount: 0,
+        reward_status: 'none',
+        payout_percent: 0,
+      };
+    } else {
+      const payout = defeatPayout(bank, levelsBeaten);
+      patch = {
+        ...fight,
+        status: 'lost',
+        run_bank: bank,
+        levels_beaten: levelsBeaten,
+        reward_amount: payout,
+        reward_status: payout > 0 ? 'eligible' : 'none',
+        payout_percent: payout > 0 ? DEFEAT_PAYOUT_PERCENT : 0,
+        ended_at: new Date().toISOString(),
+      };
+    }
     const updated = await db.BattleSession.update(session.id, patch);
 
     // The battle is already on record; a ranking hiccup must not undo it.
@@ -226,13 +349,18 @@ export default async function (req: Request): Promise<Response> {
         tokenCode: session.token_code,
         won,
         damage: cleanDamage,
-        prize: patch.reward_amount,
+        prize: won ? session.prize_amount || 0 : 0,
       });
     } catch {
       /* the weekly board catches up on the next finished battle */
     }
 
-    return Response.json({ session: { ...session, ...patch, ...(updated || {}) } });
+    const beaten = session.boss_level || 1;
+    return Response.json({
+      session: { ...session, ...patch, ...(updated || {}) },
+      boss: won ? publicBoss(bossFor(beaten)) : null,
+      can_continue: won && beaten < BOSSES.length,
+    });
   } catch (error) {
     return Response.json({ error: error?.message || 'The arena hit a snag' }, { status: 500 });
   }

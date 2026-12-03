@@ -46,6 +46,18 @@ export async function finishBattle({ wallet, sessionId, summary }) {
   });
 }
 
+// Pushes the same run on to the next boss, bank intact.
+export async function continueRun({ wallet, sessionId }) {
+  const proof = await getProof(wallet, 'arena');
+  return call('arenaBattle', { action: 'continue', wallet, proof, session_id: sessionId });
+}
+
+// Ends the run at its full bank; the payout is then claimed like any other.
+export async function cashOutRun({ wallet, sessionId }) {
+  const proof = await getProof(wallet, 'arena');
+  return call('arenaBattle', { action: 'cash_out', wallet, proof, session_id: sessionId });
+}
+
 export async function claimBattleReward({ wallet, sessionId }) {
   const proof = await getProof(wallet, 'arena');
   return call('claimBattleReward', { wallet, proof, session_id: sessionId });

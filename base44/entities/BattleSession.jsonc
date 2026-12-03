@@ -41,15 +41,29 @@
       "type": "string",
       "enum": [
         "active",
+        "between",
         "won",
         "lost"
       ],
       "enumColors": [
         "blue",
+        "yellow",
         "green",
         "red"
       ],
       "default": "active"
+    },
+    "run_bank": {
+      "type": "number",
+      "default": 0
+    },
+    "levels_beaten": {
+      "type": "number",
+      "default": 0
+    },
+    "payout_percent": {
+      "type": "number",
+      "default": 0
     },
     "player_hp": {
       "type": "number"
@@ -85,6 +99,10 @@
       "type": "string"
     },
     "claimed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "ended_at": {
       "type": "string",
       "format": "date-time"
     },

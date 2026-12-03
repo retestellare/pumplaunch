@@ -2,13 +2,16 @@ import { Trophy, Skull, Loader2, Gift, RotateCcw, CheckCircle2, Info } from 'luc
 import TokenIcon from '@/components/TokenIcon';
 import { fmtAmount } from '@/lib/arena/format';
 
-// What the fight came to: the score, and — for a ranked win — the tracked prize
-// the server has made claimable.
+// What the run came to: the fight's score, the bank it built, and the payout the
+// server has made claimable — the whole bank on a cash out, half on a defeat.
 export default function ArenaResult({ result, claiming, onClaim, onAgain, onRetry }) {
+  const cashed = result.kind === 'cashed';
   const won = result.result === 'won';
   const timeUp = !won && result.elapsed >= 59;
-  const title = won ? 'BOSS DEFEATED' : timeUp ? 'TIME UP' : 'YOU GOT REKT';
+  const title = cashed ? 'CASHED OUT' : won ? 'BOSS DEFEATED' : timeUp ? 'TIME UP' : 'YOU GOT REKT';
   const accent = won ? '#10B981' : '#ff4d6d';
+  const claimable = result.rewardStatus === 'eligible' ? result.reward || 0 : 0;
+  const showPayout = !result.demo && (cashed || claimable > 0);
 
   return (
     <div className="px-4 pt-5 pb-4">
@@ -47,46 +50,59 @@ export default function ArenaResult({ result, claiming, onClaim, onAgain, onRetr
           ))}
         </div>
 
-        {won && (
+        {!cashed && result.runBank != null && (
+          <div className="mt-3 flex items-center justify-between rounded-xl border border-[#1B2620] bg-black/20 px-3 py-2">
+            <span className="text-[9px] font-black uppercase tracking-[.14em] text-white/35">Run bank</span>
+            <span className="text-[11px] font-black tabular-nums text-white/70">
+              {fmtAmount(result.runBank)} ${result.token.symbol}
+              {result.levels > 0 && <span className="text-[#10B981]"> · {result.levels} beaten</span>}
+            </span>
+          </div>
+        )}
+
+        {result.demo ? (
+          <p className="mt-4 text-[11px] text-white/50">Demo battle — nothing is recorded or rewarded.</p>
+        ) : result.recording ? (
+          <div className="mt-4 flex items-center justify-center gap-2 text-[11px] font-bold text-[#10B981]">
+            <Loader2 size={14} className="animate-spin" /> Recording the run…
+          </div>
+        ) : result.error ? (
+          <div className="mt-4 space-y-2">
+            <p className="text-[11px] text-[#ff8fa3]">{result.error}</p>
+            <button
+              onClick={onRetry}
+              className="w-full h-10 rounded-lg border border-[#ff8fa3]/40 text-[#ff8fa3] text-[11px] font-black uppercase tracking-[.06em]"
+            >
+              Record again
+            </button>
+          </div>
+        ) : showPayout ? (
           <div className="mt-4 rounded-xl border border-[#10B981]/30 bg-[#10B981]/[0.07] p-3">
-            {result.demo ? (
-              <p className="text-[11px] text-white/50">Demo battle — nothing is recorded or rewarded.</p>
-            ) : result.recording ? (
-              <div className="flex items-center justify-center gap-2 text-[11px] font-bold text-[#10B981]">
-                <Loader2 size={14} className="animate-spin" /> Recording the battle…
-              </div>
-            ) : result.error ? (
-              <div className="space-y-2">
-                <p className="text-[11px] text-[#ff8fa3]">{result.error}</p>
-                <button
-                  onClick={onRetry}
-                  className="w-full h-10 rounded-lg border border-[#ff8fa3]/40 text-[#ff8fa3] text-[11px] font-black uppercase tracking-[.06em]"
-                >
-                  Record again
-                </button>
-              </div>
-            ) : result.rewardStatus === 'claimed' ? (
+            {result.rewardStatus === 'claimed' ? (
               <div className="flex items-center justify-center gap-2 text-[11px] font-black text-[#10B981]">
                 <CheckCircle2 size={15} /> {fmtAmount(result.reward)} {result.token.symbol} claimed
               </div>
             ) : (
-              <button
-                onClick={onClaim}
-                disabled={claiming}
-                className="w-full h-12 rounded-lg bg-[#10B981] text-[#04100b] font-black text-[12px] uppercase tracking-[.08em] flex items-center justify-center gap-2 active:scale-[0.99] transition disabled:opacity-60"
-              >
-                {claiming ? <Loader2 size={16} className="animate-spin" /> : <Gift size={16} />}
-                Claim {fmtAmount(result.reward)} {result.token.symbol}
-              </button>
+              <>
+                <div className="mb-2 text-[10px] font-black uppercase tracking-[.12em] text-white/40">
+                  {cashed ? 'Whole run bank' : `${result.payoutPercent || 50}% of the run bank`}
+                </div>
+                <button
+                  onClick={onClaim}
+                  disabled={claiming}
+                  className="w-full h-12 rounded-lg bg-[#10B981] text-[#04100b] font-black text-[12px] uppercase tracking-[.08em] flex items-center justify-center gap-2 active:scale-[0.99] transition disabled:opacity-60"
+                >
+                  {claiming ? <Loader2 size={16} className="animate-spin" /> : <Gift size={16} />}
+                  Claim {fmtAmount(result.reward)} {result.token.symbol}
+                </button>
+              </>
             )}
             {result.claimError && <p className="mt-2 text-[11px] text-[#ff8fa3]">{result.claimError}</p>}
           </div>
-        )}
-
-        {!won && (
+        ) : (
           <p className="mt-4 text-[11px] text-white/40">
-            {timeUp ? 'The clock ran out before the boss fell.' : 'The boss held the line this time.'} A greener
-            token — or a full Super meter — turns it around.
+            No boss fell this run, so the bank stayed empty. A greener token — or a full Super meter — turns it
+            around.
           </p>
         )}
       </div>
@@ -100,7 +116,7 @@ export default function ArenaResult({ result, claiming, onClaim, onAgain, onRetr
 
       <p className="mt-3 flex items-start gap-1.5 text-[10px] leading-relaxed text-white/30">
         <Info size={12} className="shrink-0 mt-0.5" />
-        Tracked MVP: prizes are recorded in the arena only. No tokens are charged or paid out on-chain.
+        Tracked MVP: payouts are recorded in the arena only. No tokens are charged or paid out on-chain.
       </p>
     </div>
   );

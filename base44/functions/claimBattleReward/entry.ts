@@ -28,11 +28,16 @@ export default async function (req: Request): Promise<Response> {
     if (session.demo) {
       return Response.json({ error: 'Demo battles do not pay a reward' }, { status: 400 });
     }
-    if (session.status !== 'won') {
-      return Response.json({ error: 'Only a won battle can be claimed' }, { status: 400 });
+    // A run pays out either when it was cashed out whole or when it ended in
+    // defeat with a half-bank consolation; a live run has nothing to claim yet.
+    if (session.status !== 'won' && session.status !== 'lost') {
+      return Response.json({ error: 'This run has not ended yet' }, { status: 400 });
+    }
+    if (!(session.reward_amount > 0) || session.reward_status === 'none') {
+      return Response.json({ error: 'This run has no payout to claim' }, { status: 400 });
     }
     if (session.reward_status === 'claimed') {
-      return Response.json({ error: 'This reward was already claimed' }, { status: 400 });
+      return Response.json({ error: 'This payout was already claimed' }, { status: 400 });
     }
 
     const patch = {

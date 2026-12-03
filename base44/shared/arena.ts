@@ -27,6 +27,16 @@ export const BOSSES: Boss[] = [
 
 export const ENTRY_AMOUNT = BOSSES[0].entry;
 export const BATTLE_SECONDS = 60;
+// Three runs per wallet per rolling 24 hours. A run is one entry fee: the fights
+// inside it are free, so a deep run is never cut short by the daily limit.
+export const DAILY_RUN_LIMIT = 3;
+// A run that ends in defeat still pays half the bank it built.
+export const DEFEAT_PAYOUT_PERCENT = 50;
+
+export function defeatPayout(bank: number, levelsBeaten: number): number {
+  if (!levelsBeaten || !bank || bank <= 0) return 0;
+  return Math.floor(bank * (DEFEAT_PAYOUT_PERCENT / 100));
+}
 // A win must at least take a couple of seconds and deal the boss's whole health
 // bar in damage; anything faster or lighter is not a real fight.
 export const MIN_WIN_SECONDS = 3;
