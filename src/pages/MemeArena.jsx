@@ -11,7 +11,7 @@ import ArenaLeaderboard from '@/components/arena/ArenaLeaderboard';
 import { useWallet } from '@/lib/wallet';
 import { useRefreshTick } from '@/lib/appRefresh';
 import { toast } from '@/components/ui/use-toast';
-import { loadArenaTokens } from '@/lib/arena/tokens';
+import { enrichArenaTokens, loadArenaTokens } from '@/lib/arena/tokens';
 import { arenaStatus, claimBattleReward, finishBattle, startBattle } from '@/lib/arena/api';
 import { loadArenaLeaderboard } from '@/lib/arena/leaderboard';
 import { ENTRY_COST, FALLBACK_BOSS } from '@/lib/arena/bosses';
@@ -32,7 +32,9 @@ export default function MemeArena() {
   const [starting, setStarting] = useState(false);
   const [claiming, setClaiming] = useState(false);
 
-  // The roster reads both sources: the app's listings and the wallet's holdings.
+  // The roster is the app's own listings; the wallet only supplies balances, so
+  // the list paints as soon as the listings land and the live 24h readings
+  // stream in behind it.
   useEffect(() => {
     let alive = true;
     setLoadingTokens(true);
@@ -40,13 +42,17 @@ export default function MemeArena() {
       .then((rows) => {
         if (!alive) return;
         setTokens(rows);
-        setSelectedKey((key) => key || rows[0]?.key || null);
+        setSelectedKey((key) => (rows.some((r) => r.key === key) ? key : rows[0]?.key || null));
+        setLoadingTokens(false);
+        enrichArenaTokens(rows, (key, change) => {
+          if (!alive) return;
+          setTokens((prev) => prev.map((t) => (t.key === key ? { ...t, change_24h: change } : t)));
+        });
       })
       .catch(() => {
-        if (alive) setTokens([]);
-      })
-      .finally(() => {
-        if (alive) setLoadingTokens(false);
+        if (!alive) return;
+        setTokens([]);
+        setLoadingTokens(false);
       });
     return () => {
       alive = false;

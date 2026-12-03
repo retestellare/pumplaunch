@@ -6,8 +6,9 @@ export const FALLBACK_BOSS = {
   hp: 900,
   damage: 11,
   interval: 2800,
-  prize: 1000,
+  prize: 20,
+  entry: 10,
   color: '#ef4444',
 };
 
-export const ENTRY_COST = 500;
+export const ENTRY_COST = FALLBACK_BOSS.entry;

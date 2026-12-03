@@ -47,42 +47,48 @@ export default function ArenaBattle({ boss, token, attackBonus = 0, demo = false
   const over = !!f.result;
 
   return (
-    <div className="rounded-2xl border border-[#1B2620] bg-[#0B0F0D] overflow-hidden">
-      <ArenaHud fight={f} token={token} />
-
-      <div className="relative">
-        <ArenaStage
-          fightRef={fightRef}
-          tokenLabel={token.symbol}
-          tokenImage={token.image_url}
-          bossColor={boss.color}
-        />
-        {over && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black/50 animate-[sp-up_.3s_ease-out_both]">
-            <span
-              className="text-3xl font-black tracking-[.08em]"
-              style={{
-                color: f.result === 'won' ? '#10B981' : '#ff4d6d',
-                textShadow: `0 0 24px ${f.result === 'won' ? 'rgba(16,185,129,.8)' : 'rgba(255,77,109,.8)'}`,
-              }}
-            >
-              {f.result === 'won' ? 'K.O.!' : 'DOWN'}
-            </span>
-          </div>
-        )}
+    <div className="space-y-2">
+      {/* Both health bars, the super meter and the clock stay pinned under the
+          page header, so they are readable whatever the fight does to the page. */}
+      <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 rounded-xl border border-[#1B2620] bg-[#0B0F0D]/95 backdrop-blur shadow-[0_8px_20px_rgba(0,0,0,.55)]">
+        <ArenaHud fight={f} token={token} />
       </div>
 
-      <ArenaControls
-        disabled={over}
-        special={f.special}
-        onAttack={() => playerAttack(f)}
-        onParry={() => playerParry(f)}
-        onSuper={() => playerSuper(f)}
-      />
+      <div className="rounded-2xl border border-[#1B2620] bg-[#0B0F0D] overflow-hidden">
+        <div className="relative">
+          <ArenaStage
+            fightRef={fightRef}
+            tokenLabel={token.symbol}
+            tokenImage={token.image_url}
+            bossColor={boss.color}
+          />
+          {over && (
+            <div className="absolute inset-0 flex items-center justify-center bg-black/50 animate-[sp-up_.3s_ease-out_both]">
+              <span
+                className="text-3xl font-black tracking-[.08em]"
+                style={{
+                  color: f.result === 'won' ? '#10B981' : '#ff4d6d',
+                  textShadow: `0 0 24px ${f.result === 'won' ? 'rgba(16,185,129,.8)' : 'rgba(255,77,109,.8)'}`,
+                }}
+              >
+                {f.result === 'won' ? 'K.O.!' : 'DOWN'}
+              </span>
+            </div>
+          )}
+        </div>
 
-      <div className="px-3 pb-3 flex items-center justify-between text-[9px] uppercase tracking-[.12em] text-white/30">
-        <span>{demo ? 'Free demo · not recorded' : 'Ranked · recorded on win'}</span>
-        <span>+{Math.round(attackBonus * 100)}% attack</span>
+        <ArenaControls
+          disabled={over}
+          special={f.special}
+          onAttack={() => playerAttack(f)}
+          onParry={() => playerParry(f)}
+          onSuper={() => playerSuper(f)}
+        />
+
+        <div className="px-3 pb-3 flex items-center justify-between text-[10px] font-bold uppercase tracking-[.12em] text-white/60">
+          <span>{demo ? 'Free demo · not recorded' : 'Ranked · recorded on win'}</span>
+          <span>+{Math.round(attackBonus * 100)}% attack</span>
+        </div>
       </div>
     </div>
   );

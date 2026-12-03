@@ -1,7 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { ADDRESS_RE, proofIsValid } from '../../shared/walletProof.ts';
 import {
-  ENTRY_AMOUNT,
   MIN_WIN_SECONDS,
   BATTLE_SECONDS,
   bossFor,
@@ -109,15 +108,17 @@ export default async function (req: Request): Promise<Response> {
     if (action === 'status') {
       const week = weekKey();
       if (!ADDRESS_RE.test(wallet)) {
-        return Response.json({ week, defeated: 0, boss: publicBoss(bossFor(0)), entry_amount: ENTRY_AMOUNT });
+        const first = bossFor(0);
+        return Response.json({ week, defeated: 0, boss: publicBoss(first), entry_amount: first.entry });
       }
       const fighter = await fighterRow(db, wallet, week);
       const defeated = fighter?.bosses_defeated || 0;
+      const onDeck = bossFor(defeated);
       return Response.json({
         week,
         defeated,
-        boss: publicBoss(bossFor(defeated)),
-        entry_amount: ENTRY_AMOUNT,
+        boss: publicBoss(onDeck),
+        entry_amount: onDeck.entry,
         battles: fighter?.battles || 0,
         wins: fighter?.wins || 0,
       });
@@ -158,7 +159,7 @@ export default async function (req: Request): Promise<Response> {
         token_code: tokenCode,
         token_id: token?.id || tokenId || '',
         demo: false,
-        entry_amount: ENTRY_AMOUNT,
+        entry_amount: boss.entry,
         boss_level: boss.level,
         boss_name: boss.name,
         boss_max_hp: boss.hp,

@@ -8,7 +8,7 @@ export default function ArenaHud({ fight, token }) {
   const charged = fight.special >= 100;
 
   return (
-    <div className="px-3 pt-3">
+    <div className="px-3 py-2.5">
       <div className="flex items-center gap-2">
         <TokenIcon token={token} size={26} shape="square" />
 

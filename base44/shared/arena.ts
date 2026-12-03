@@ -9,19 +9,23 @@ export type Boss = {
   damage: number;
   interval: number;
   prize: number;
+  entry: number;
   color: string;
 };
 
 // One boss per win: a player who has beaten three this week meets the fourth.
+// The stake and the purse stay in token-sized amounts: a level costs 10 to 50
+// to enter and pays 20 up to 150, so a win is worth twice the stake and the
+// ladder never inflates the economy.
 export const BOSSES: Boss[] = [
-  { level: 1, name: 'MEGA WHALE', hp: 900, damage: 11, interval: 2800, prize: 1000, color: '#ef4444' },
-  { level: 2, name: 'RUG PULLER', hp: 1250, damage: 14, interval: 2500, prize: 2000, color: '#f97316' },
-  { level: 3, name: 'GAS GOBBLER', hp: 1650, damage: 17, interval: 2300, prize: 3500, color: '#a855f7' },
-  { level: 4, name: 'LIQUIDATOR', hp: 2100, damage: 20, interval: 2100, prize: 5000, color: '#06b6d4' },
-  { level: 5, name: 'BEAR KING', hp: 2600, damage: 24, interval: 1900, prize: 8000, color: '#e11d48' },
+  { level: 1, name: 'MEGA WHALE', hp: 900, damage: 11, interval: 2800, prize: 20, entry: 10, color: '#ef4444' },
+  { level: 2, name: 'RUG PULLER', hp: 1250, damage: 14, interval: 2500, prize: 40, entry: 20, color: '#f97316' },
+  { level: 3, name: 'GAS GOBBLER', hp: 1650, damage: 17, interval: 2300, prize: 70, entry: 30, color: '#a855f7' },
+  { level: 4, name: 'LIQUIDATOR', hp: 2100, damage: 20, interval: 2100, prize: 100, entry: 40, color: '#06b6d4' },
+  { level: 5, name: 'BEAR KING', hp: 2600, damage: 24, interval: 1900, prize: 150, entry: 50, color: '#e11d48' },
 ];
 
-export const ENTRY_AMOUNT = 500;
+export const ENTRY_AMOUNT = BOSSES[0].entry;
 export const BATTLE_SECONDS = 60;
 // A win must at least take a couple of seconds and deal the boss's whole health
 // bar in damage; anything faster or lighter is not a real fight.
@@ -41,6 +45,7 @@ export function publicBoss(boss: Boss) {
     damage: boss.damage,
     interval: boss.interval,
     prize: boss.prize,
+    entry: boss.entry,
     color: boss.color,
   };
 }
