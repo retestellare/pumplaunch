@@ -8,6 +8,9 @@
     "token_code": {
       "type": "string"
     },
+    "token_issuer": {
+      "type": "string"
+    },
     "token_id": {
       "type": "string"
     },
@@ -17,7 +20,14 @@
     },
     "entry_amount": {
       "type": "number",
-      "default": 500
+      "default": 10
+    },
+    "entry_tx_hash": {
+      "type": "string"
+    },
+    "entry_verified": {
+      "type": "boolean",
+      "default": false
     },
     "boss_level": {
       "type": "number",
@@ -86,11 +96,13 @@
       "enum": [
         "none",
         "eligible",
+        "pending_payout",
         "claimed"
       ],
       "enumColors": [
         "gray",
         "yellow",
+        "blue",
         "green"
       ],
       "default": "none"

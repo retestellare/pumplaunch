@@ -15,8 +15,18 @@ import { useWallet } from '@/lib/wallet';
 import { useRefreshTick } from '@/lib/appRefresh';
 import { toast } from '@/components/ui/use-toast';
 import { enrichArenaTokens, loadArenaTokens } from '@/lib/arena/tokens';
-import { arenaStatus, cashOutRun, claimBattleReward, continueRun, finishBattle, startBattle } from '@/lib/arena/api';
+import {
+  arenaPreflight,
+  arenaStatus,
+  cashOutRun,
+  claimBattleReward,
+  continueRun,
+  finishBattle,
+  startBattle,
+} from '@/lib/arena/api';
+import { payArenaEntry } from '@/lib/arena/entry';
 import { loadArenaLeaderboard } from '@/lib/arena/leaderboard';
+import { fmtAmount } from '@/lib/arena/format';
 import { ENTRY_COST, FALLBACK_BOSS } from '@/lib/arena/bosses';
 
 export default function MemeArena() {
@@ -33,6 +43,7 @@ export default function MemeArena() {
   const [run, setRun] = useState(null);
   const [result, setResult] = useState(null);
   const [starting, setStarting] = useState(false);
+  const [stage, setStage] = useState(null);
   const [claiming, setClaiming] = useState(false);
   const [cashing, setCashing] = useState(false);
 
@@ -98,12 +109,46 @@ export default function MemeArena() {
       return;
     }
     if (!wallet?.address) {
-      toast({ title: 'Connect a wallet', description: 'A tracked battle is recorded against your wallet.' });
+      toast({ title: 'Connect a wallet', description: 'The entry is paid from your wallet, so it must be connected.' });
       return;
     }
+    if (selected.balance < entry) {
+      toast({
+        variant: 'destructive',
+        title: `You need ${fmtAmount(entry)} ${selected.symbol} to enter`,
+        description: `Your wallet holds ${fmtAmount(selected.balance)} ${selected.symbol}.`,
+      });
+      return;
+    }
+
     setStarting(true);
     try {
-      const data = await startBattle({ wallet: wallet.address, token: selected });
+      // 1. The arena checks both ends can honour the run before the wallet opens.
+      setStage('Checking the arena…');
+      const pre = await arenaPreflight({ wallet: wallet.address, token: selected });
+
+      // 2. The entry is paid on-chain, in the token being fought with.
+      setStage(`Approve ${fmtAmount(pre.entry_amount)} ${selected.symbol}…`);
+      const entryTxHash = await payArenaEntry({
+        wallet: wallet.address,
+        token: selected,
+        amount: pre.entry_amount,
+        poolAddress: pre.pool_address,
+      });
+
+      // 3. The server reads the payment back from Horizon before the run opens.
+      setStage('Verifying the payment…');
+      // The tokens have already left the wallet: a dropped answer is worth one
+      // more try, and the server answers a repeated payment with the same run.
+      let data = null;
+      for (let attempt = 0; attempt < 2 && !data; attempt += 1) {
+        try {
+          data = await startBattle({ wallet: wallet.address, token: selected, entryTxHash });
+        } catch (err) {
+          if (attempt === 1) throw err;
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+        }
+      }
       setRun({
         demo: false,
         token: selected,
@@ -117,6 +162,7 @@ export default function MemeArena() {
       toast({ variant: 'destructive', title: 'Could not start the fight', description: e.message });
     } finally {
       setStarting(false);
+      setStage(null);
     }
   };
 
@@ -198,13 +244,25 @@ export default function MemeArena() {
       const data = await claimBattleReward({ wallet: wallet.address, sessionId: id });
       setResult((r) =>
         r
-          ? { ...r, session: data.session, rewardStatus: data.session.reward_status, claimError: null }
+          ? {
+              ...r,
+              session: data.session || r.session,
+              rewardStatus: data.session?.reward_status || r.rewardStatus,
+              rewardTx: data.reward?.tx_hash || r.rewardTx,
+              claimError: null,
+            }
           : r
       );
-      toast({
-        title: 'Payout claimed',
-        description: 'Recorded in the arena — no on-chain payout in this MVP.',
-      });
+      if (data.pending) {
+        toast({ title: 'Payout in flight', description: data.message });
+      } else {
+        toast({
+          title: 'Payout sent',
+          description: `${fmtAmount(data.reward?.amount || 0)} ${
+            data.reward?.token_code || ''
+          } is on its way to your wallet.`,
+        });
+      }
     } catch (e) {
       setResult((r) => (r ? { ...r, claimError: e.message } : r));
     } finally {
@@ -440,7 +498,7 @@ export default function MemeArena() {
           >
             {starting ? <Loader2 size={18} className="animate-spin" /> : <Swords size={18} />}
             {starting
-              ? 'Preparing fight…'
+              ? stage || 'Preparing fight…'
               : outOfLosses
                 ? 'Daily loss limit reached'
                 : `Fight · ${entry} ${selected?.symbol || 'tokens'}`}
@@ -458,7 +516,7 @@ export default function MemeArena() {
               : 'Only defeats use a daily loss — wins, cash outs and saved runs are free.'}
           </p>
           <p className="text-center text-[10px] text-white/25">
-            Ranked fights ask your wallet to sign a free message once a week.
+            Ranked fights are paid on-chain in the token you fight with — your wallet approves each entry.
           </p>
         </div>
 
@@ -466,8 +524,8 @@ export default function MemeArena() {
 
         <p className="flex items-start gap-1.5 pb-2 text-[10px] leading-relaxed text-white/30">
           <Info size={12} className="mt-0.5 shrink-0" />
-          Tracked MVP: entry cost and prizes are recorded in the arena only. No tokens are charged or paid out
-          on-chain.
+          Real Stellar mainnet: your entry leaves your wallet for the arena pool, and prizes are paid back to
+          your wallet in the same token.
         </p>
       </div>
     </PageLayout>

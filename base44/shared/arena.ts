@@ -33,6 +33,18 @@ export const BATTLE_SECONDS = 60;
 export const DAILY_LOSS_LIMIT = 3;
 // A run that ends in defeat still pays half the bank it built.
 export const DEFEAT_PAYOUT_PERCENT = 50;
+// Every payout leaves the pool wallet, so one run can never be worth more than
+// this whatever a record says. The ladder tops out well below it (380 for a run
+// that starts at level 1), so the ceiling only ever catches corrupt data.
+export const MAX_RUN_PAYOUT = 500;
+
+// The most a run starting at this level can bank: the purses of the boss it faces
+// and every boss above it. The pool must hold this much before a player is
+// allowed to pay an entry for the run.
+export function runMaxBank(startLevel: number): number {
+  const from = Math.max(1, Math.floor(startLevel || 1));
+  return BOSSES.filter((b) => b.level >= from).reduce((sum, b) => sum + b.prize, 0);
+}
 
 export function defeatPayout(bank: number, levelsBeaten: number): number {
   if (!levelsBeaten || !bank || bank <= 0) return 0;

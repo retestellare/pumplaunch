@@ -10,7 +10,9 @@ export default function ArenaResult({ result, claiming, onClaim, onAgain, onRetr
   const timeUp = !won && result.elapsed >= 59;
   const title = cashed ? 'CASHED OUT' : won ? 'BOSS DEFEATED' : timeUp ? 'TIME UP' : 'YOU GOT REKT';
   const accent = won ? '#10B981' : '#ff4d6d';
-  const claimable = result.rewardStatus === 'eligible' ? result.reward || 0 : 0;
+  const pending = result.rewardStatus === 'pending_payout';
+  const claimable =
+    result.rewardStatus === 'eligible' || pending ? result.reward || 0 : 0;
   const showPayout = !result.demo && (cashed || claimable > 0);
 
   return (
@@ -79,13 +81,29 @@ export default function ArenaResult({ result, claiming, onClaim, onAgain, onRetr
         ) : showPayout ? (
           <div className="mt-4 rounded-xl border border-[#10B981]/30 bg-[#10B981]/[0.07] p-3">
             {result.rewardStatus === 'claimed' ? (
-              <div className="flex items-center justify-center gap-2 text-[11px] font-black text-[#10B981]">
-                <CheckCircle2 size={15} /> {fmtAmount(result.reward)} {result.token.symbol} claimed
+              <div className="space-y-1">
+                <div className="flex items-center justify-center gap-2 text-[11px] font-black text-[#10B981]">
+                  <CheckCircle2 size={15} /> {fmtAmount(result.reward)} {result.token.symbol} paid
+                </div>
+                {result.rewardTx && (
+                  <a
+                    href={`https://stellar.expert/explorer/public/tx/${result.rewardTx}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="block text-[9px] uppercase tracking-[.12em] text-[#10B981]/60 underline"
+                  >
+                    View the payment
+                  </a>
+                )}
               </div>
             ) : (
               <>
                 <div className="mb-2 text-[10px] font-black uppercase tracking-[.12em] text-white/40">
-                  {cashed ? 'Whole run bank' : `${result.payoutPercent || 50}% of the run bank`}
+                  {pending
+                    ? 'Confirming on Stellar'
+                    : cashed
+                      ? 'Whole run bank'
+                      : `${result.payoutPercent || 50}% of the run bank`}
                 </div>
                 <button
                   onClick={onClaim}
@@ -93,7 +111,9 @@ export default function ArenaResult({ result, claiming, onClaim, onAgain, onRetr
                   className="w-full h-12 rounded-lg bg-[#10B981] text-[#04100b] font-black text-[12px] uppercase tracking-[.08em] flex items-center justify-center gap-2 active:scale-[0.99] transition disabled:opacity-60"
                 >
                   {claiming ? <Loader2 size={16} className="animate-spin" /> : <Gift size={16} />}
-                  Claim {fmtAmount(result.reward)} {result.token.symbol}
+                  {pending
+                    ? 'Finish the payout'
+                    : `Claim ${fmtAmount(result.reward)} ${result.token.symbol}`}
                 </button>
               </>
             )}
@@ -116,7 +136,7 @@ export default function ArenaResult({ result, claiming, onClaim, onAgain, onRetr
 
       <p className="mt-3 flex items-start gap-1.5 text-[10px] leading-relaxed text-white/30">
         <Info size={12} className="shrink-0 mt-0.5" />
-        Tracked MVP: payouts are recorded in the arena only. No tokens are charged or paid out on-chain.
+        Prizes are paid from the arena pool to your wallet, in the token you fought with.
       </p>
     </div>
   );
