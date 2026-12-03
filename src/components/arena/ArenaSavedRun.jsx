@@ -36,6 +36,12 @@ export default function ArenaSavedRun({ saved, token, busy, onResume, onCashOut 
         </span>
       </div>
 
+      {saved.at_cap && (
+        <p className="mt-2 rounded-lg border border-[#f59e0b]/40 bg-[#f59e0b]/[0.08] px-2.5 py-1.5 text-center text-[9px] font-bold leading-relaxed text-[#f59e0b]">
+          Run bank at the 1 XLM cap — cash out, then start a new run.
+        </p>
+      )}
+
       <div className="mt-3 grid grid-cols-2 gap-2">
         <button
           onClick={onResume}

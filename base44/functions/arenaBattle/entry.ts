@@ -11,6 +11,7 @@ import {
   liveChangePct,
   publicBoss,
   roundTokens,
+  runBankCapTokens,
   runCapTokens,
   tokenPriceXlm,
   weekKey,
@@ -100,6 +101,9 @@ async function savedRun(db: any, wallet: string) {
   if (!session) return null;
   const level = session.boss_level || 1;
   const next = bossFor(level);
+  // A saved bank that already holds the 1 XLM cap cannot climb any further: the
+  // only move left is to cash it out and start a fresh run.
+  const atCap = (session.run_bank || 0) >= runBankCapTokens(session.price_xlm);
   return {
     id: session.id,
     token_code: session.token_code,
@@ -108,7 +112,8 @@ async function savedRun(db: any, wallet: string) {
     run_bank: session.run_bank || 0,
     levels_beaten: session.levels_beaten || 0,
     next_boss: publicBoss(next),
-    can_continue: level < BOSSES.length,
+    can_continue: level < BOSSES.length && !atCap,
+    at_cap: atCap,
     saved_at: session.updated_date || session.created_at || null,
   };
 }
@@ -317,7 +322,13 @@ export default async function (req: Request): Promise<Response> {
       if (beaten >= BOSSES.length) {
         return Response.json({ error: 'The ladder is cleared — cash out' }, { status: 400 });
       }
-      const boss = bossFor(beaten);
+      // The bank holds the whole 1 XLM cap: the run ends here.
+      if ((session.run_bank || 0) >= runBankCapTokens(session.price_xlm)) {
+        return Response.json(
+          { error: 'This run has banked the 1 XLM cap — cash out to bank it and start again from level 1.' },
+          { status: 400 }
+        );
+      }
       // A run opened before this pricing keeps its own level and bank; only the
       // purses it has not won yet are valued the new way.
       const price =
@@ -379,7 +390,10 @@ export default async function (req: Request): Promise<Response> {
       return Response.json({
         session,
         boss: onDeck ? publicBoss(onDeck, session.price_xlm) : null,
-        can_continue: !!onDeck && (session.boss_level || 1) < BOSSES.length,
+        can_continue:
+          !!onDeck &&
+          (session.boss_level || 1) < BOSSES.length &&
+          (session.run_bank || 0) < runBankCapTokens(session.price_xlm),
       });
     }
 
@@ -411,15 +425,18 @@ export default async function (req: Request): Promise<Response> {
     // A win banks the purse and leaves the run open: the player either cashes
     // the whole bank out or pushes on to the next boss. A loss ends the run and
     // leaves half the bank claimable — nothing at all if no boss ever fell.
+    // The bank tops out at 1 XLM, whatever the fighter is worth: once a win
+    // fills it the run stops and the player has to cash out and begin again.
+    const bankCap = runBankCapTokens(session.price_xlm);
     let patch: any;
+    let atCap = false;
     if (won) {
+      const nextBank = Math.min(bankCap, roundTokens(bank + (session.prize_amount || 0)));
+      atCap = nextBank >= bankCap;
       patch = {
         ...fight,
         status: 'between',
-        run_bank: Math.min(
-          runCapTokens(session.price_xlm),
-          roundTokens(bank + (session.prize_amount || 0))
-        ),
+        run_bank: nextBank,
         levels_beaten: levelsBeaten + 1,
         reward_amount: 0,
         reward_status: 'none',
@@ -457,7 +474,8 @@ export default async function (req: Request): Promise<Response> {
     return Response.json({
       session: { ...session, ...patch, ...(updated || {}) },
       boss: won ? publicBoss(bossFor(beaten), session.price_xlm) : null,
-      can_continue: won && beaten < BOSSES.length,
+      can_continue: won && !atCap && beaten < BOSSES.length,
+      at_cap: atCap,
     });
   } catch (error) {
     return Response.json({ error: error?.message || 'The arena hit a snag' }, { status: 500 });

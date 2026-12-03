@@ -10,6 +10,7 @@ export default function ArenaRunPanel({
   levels,
   nextBoss,
   canContinue,
+  atCap,
   cashing,
   onCashOut,
   onContinue,
@@ -63,10 +64,18 @@ export default function ArenaRunPanel({
 
           <button
             onClick={onContinue}
-            disabled={!canContinue || cashing}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#1B2620] bg-[#0E1411] text-[11px] font-black uppercase tracking-[.08em] text-white/75 transition active:scale-[0.99] disabled:opacity-50"
+            disabled={!canContinue || cashing || atCap}
+            className={`flex h-12 w-full items-center justify-center gap-2 rounded-xl border text-[11px] font-black uppercase tracking-[.08em] transition active:scale-[0.99] disabled:opacity-50 ${
+              atCap
+                ? 'border-[#f59e0b]/40 bg-[#f59e0b]/[0.08] text-[#f59e0b]'
+                : 'border-[#1B2620] bg-[#0E1411] text-white/75'
+            }`}
           >
-            {canContinue ? (
+            {atCap ? (
+              <>
+                <Lock size={14} /> 1 XLM cap reached
+              </>
+            ) : canContinue ? (
               <>
                 <ChevronRight size={16} /> Continue · {nextBoss.name}
               </>
@@ -86,9 +95,10 @@ export default function ArenaRunPanel({
           </button>
         </div>
 
-        <p className="mt-3 text-[10px] leading-relaxed text-white/30">
-          Cash out keeps 100% of the bank. Lose the next fight and you keep 50%. Not cashing out? The run stays
-          saved at this level and bank — resume it later today or tomorrow, no daily loss used.
+        <p className={`mt-3 text-[10px] leading-relaxed ${atCap ? 'text-[#f59e0b]/80' : 'text-white/30'}`}>
+          {atCap
+            ? 'Your run bank has hit the 1 XLM cap — cash out to bank it, then start a new run from level 1.'
+            : 'Cash out keeps 100% of the bank. Lose the next fight and you keep 50%. A run bank stops growing at 1 XLM: once it is full, cash out and start again.'}
         </p>
       </div>
     </div>

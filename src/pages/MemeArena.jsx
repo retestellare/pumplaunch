@@ -157,7 +157,14 @@ export default function MemeArena() {
       if (closed.status === 'between') {
         setRun((r) =>
           r
-            ? { ...r, session: closed, boss: data.boss || r.boss, nextBoss: data.boss, canContinue: !!data.can_continue }
+            ? {
+                ...r,
+                session: closed,
+                boss: data.boss || r.boss,
+                nextBoss: data.boss,
+                canContinue: !!data.can_continue,
+                atCap: !!data.at_cap,
+              }
             : r
         );
         setPhase('between');
@@ -254,7 +261,14 @@ export default function MemeArena() {
     setStarting(true);
     try {
       const data = await continueRun({ wallet: wallet.address, sessionId: run.session.id });
-      setRun((r) => ({ ...r, session: data.session, boss: data.boss, nextBoss: null, canContinue: false }));
+      setRun((r) => ({
+        ...r,
+        session: data.session,
+        boss: data.boss,
+        nextBoss: null,
+        canContinue: false,
+        atCap: false,
+      }));
       setResult(null);
       refreshStatus();
       setPhase('battle');
@@ -351,6 +365,7 @@ export default function MemeArena() {
           levels_beaten: s.levels_beaten || 0,
           next_boss: run.nextBoss || null,
           can_continue: !!run.canContinue,
+          at_cap: !!run.atCap,
         },
       }));
     }
@@ -400,6 +415,7 @@ export default function MemeArena() {
           levels={run.session.levels_beaten || 0}
           nextBoss={run.nextBoss}
           canContinue={!!run.canContinue}
+          atCap={!!run.atCap}
           cashing={cashing}
           onCashOut={cashOut}
           onContinue={nextLevel}
@@ -476,7 +492,7 @@ export default function MemeArena() {
               ≈ {fmtAmount(entryEquivalent)} ${selected.symbol}
             </span>
           )}
-          <span className="text-white/25">· entry is free</span>
+          <span className="text-white/25">· entry is free · run bank caps at 1 XLM</span>
         </div>
 
         <div className="space-y-2">

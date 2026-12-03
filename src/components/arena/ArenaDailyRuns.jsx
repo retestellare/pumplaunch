@@ -42,37 +42,46 @@ export default function ArenaDailyRuns({ lossesLeft = 3, limit = 3, resetAt, onE
   const out = lossesLeft <= 0;
 
   return (
-    <div
-      className={`flex items-center justify-between rounded-xl border px-3 py-2.5 ${
-        out ? 'border-[#ff4d6d]/35 bg-[#ff4d6d]/[0.06]' : 'border-[#1B2620] bg-[#0E1411]'
-      }`}
-    >
-      <div className="flex items-center gap-2.5">
-        <Swords size={15} className={out ? 'text-[#ff4d6d]' : 'text-[#10B981]'} />
-        <div>
-          <div className={`text-[11px] font-black uppercase tracking-[.1em] ${out ? 'text-[#ff4d6d]' : 'text-white/80'}`}>
-            {out ? 'No losses left today' : `${lossesLeft}/${limit} losses left today`}
-          </div>
-          <div className="mt-0.5 text-[9px] uppercase tracking-[.1em] text-white/30">
-            {out ? 'New fights unlock in' : 'Only defeats count'}
+    <div className="space-y-1.5">
+      <div
+        className={`flex items-center justify-between rounded-xl border px-3 py-2.5 ${
+          out ? 'border-[#ff4d6d]/35 bg-[#ff4d6d]/[0.06]' : 'border-[#1B2620] bg-[#0E1411]'
+        }`}
+      >
+        <div className="flex items-center gap-2.5">
+          <Swords size={15} className={out ? 'text-[#ff4d6d]' : 'text-[#10B981]'} />
+          <div>
+            <div className={`text-[11px] font-black uppercase tracking-[.1em] ${out ? 'text-[#ff4d6d]' : 'text-white/80'}`}>
+              {out ? 'No losses left today' : `${lossesLeft}/${limit} losses left today`}
+            </div>
+            <div className="mt-0.5 text-[9px] uppercase tracking-[.1em] text-white/30">
+              {out ? 'New fights unlock in' : 'Only defeats count'}
+            </div>
           </div>
         </div>
+
+        {out ? (
+          <span className="flex items-center gap-1 tabular-nums text-[13px] font-black text-[#ff4d6d]">
+            <Clock size={12} /> {clock(left)}
+          </span>
+        ) : (
+          <span className="flex items-center gap-1">
+            {Array.from({ length: limit }).map((_, i) => (
+              <span
+                key={i}
+                className={`h-2 w-2 rounded-full ${i < lossesLeft ? 'bg-[#10B981]' : 'bg-white/15'}`}
+              />
+            ))}
+          </span>
+        )}
       </div>
 
-      {out ? (
-        <span className="flex items-center gap-1 tabular-nums text-[13px] font-black text-[#ff4d6d]">
-          <Clock size={12} /> {clock(left)}
-        </span>
-      ) : (
-        <span className="flex items-center gap-1">
-          {Array.from({ length: limit }).map((_, i) => (
-            <span
-              key={i}
-              className={`h-2 w-2 rounded-full ${i < lossesLeft ? 'bg-[#10B981]' : 'bg-white/15'}`}
-            />
-          ))}
-        </span>
-      )}
+      {/* The end of the daily section: when the next fight becomes available. */}
+      <p className={`px-1 text-[9px] leading-relaxed ${out ? 'text-[#ff4d6d]/80' : 'text-white/30'}`}>
+        {out
+          ? 'Daily limit reached — the game resumes after 24 hours, the moment the timer above reaches zero.'
+          : 'Three losses per 24 hours: spend them all and the game resumes after 24 hours.'}
+      </p>
     </div>
   );
 }

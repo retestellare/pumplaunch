@@ -38,10 +38,12 @@ export const BATTLE_SECONDS = 60;
 export const DAILY_LOSS_LIMIT = 3;
 // A run that ends in defeat still pays half the bank it built.
 export const DEFEAT_PAYOUT_PERCENT = 50;
-// Every payout leaves the pool wallet, so one run can never be worth more than
-// this many XLM whatever a record says. The ladder tops out well below it (0.038
-// XLM for a run that starts at level 1), so the ceiling only catches bad data.
-export const MAX_RUN_PAYOUT_XLM = 0.5;
+// A run's bank is capped at 1 XLM whatever the fighter's token is worth. At the
+// cap the ladder stops and the player must cash out, then start again at level 1.
+export const RUN_BANK_CAP_XLM = 1;
+// Every payout leaves the pool wallet, so one run can never pay more than the
+// bank cap holds, whatever a record says.
+export const MAX_RUN_PAYOUT_XLM = RUN_BANK_CAP_XLM;
 
 // Token amounts are recorded to Stellar's seven decimals: a 0.02 XLM purse in an
 // expensive token is a fraction of a token, and flooring it would erase it.
@@ -59,7 +61,13 @@ export function tokensForXlm(xlm: number, priceXlm: number): number {
 // The token ceiling for one run, so the XLM cap holds at any price.
 export function runCapTokens(priceXlm: number): number {
   if (!(priceXlm > 0)) return Number.MAX_SAFE_INTEGER;
-  return Math.max(1, Math.floor(MAX_RUN_PAYOUT_XLM / priceXlm));
+  return tokensForXlm(MAX_RUN_PAYOUT_XLM, priceXlm);
+}
+
+// The run bank's ceiling in the fighter's own tokens: 1 XLM at its live rate.
+export function runBankCapTokens(priceXlm: number): number {
+  if (!(priceXlm > 0)) return Number.MAX_SAFE_INTEGER;
+  return tokensForXlm(RUN_BANK_CAP_XLM, priceXlm);
 }
 
 // The most a run starting at this level can bank: the purses of the boss it faces
