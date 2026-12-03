@@ -20,7 +20,7 @@
     },
     "entry_amount": {
       "type": "number",
-      "default": 0
+      "default": 10
     },
     "entry_tx_hash": {
       "type": "string"
@@ -40,14 +40,6 @@
       "type": "number"
     },
     "prize_amount": {
-      "type": "number",
-      "default": 0
-    },
-    "token_price_usd": {
-      "type": "number",
-      "default": 0
-    },
-    "max_payout_amount": {
       "type": "number",
       "default": 0
     },

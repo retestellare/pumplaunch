@@ -60,12 +60,10 @@ export async function poolReadiness(code: string, issuer: string, required: numb
   }
   const balance = parseFloat(line.balance);
   if (!(balance >= required)) {
-    // Purses are fractional, so a shortfall keeps its decimals.
-    const show = (n: number) => (n >= 1 ? n.toFixed(2) : String(Number(n.toFixed(7))));
     return {
       ok: false,
       balance,
-      reason: `The arena pool holds ${show(balance)} ${code} — it needs ${show(required)} to cover this run's prizes.`,
+      reason: `The arena pool holds ${balance.toFixed(2)} ${code} — it needs ${required} to cover this run's prizes.`,
     };
   }
   return { ok: true, balance, reason: null };

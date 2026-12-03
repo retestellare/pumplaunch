@@ -1,6 +1,6 @@
-// The arena's rules live here so the boss ladder, the purse a run pays and the
-// weekly window can be tuned in one place. The client never decides a boss's
-// numbers: every session carries the figures this module produced.
+// The arena's rules live here so the boss ladder, the entry cost and the weekly
+// window can be tuned in one place. The client never decides a boss's numbers:
+// every session carries the figures this module produced.
 
 export type Boss = {
   level: number;
@@ -8,71 +8,24 @@ export type Boss = {
   hp: number;
   damage: number;
   interval: number;
-  prize_usd: number;
+  prize: number;
+  entry: number;
   color: string;
 };
 
-// Stellar carries seven decimals, so every purse is held to that same grid: an
-// expensive token pays a fraction of one instead of a rounded-up whole.
-export const STROOP_SCALE = 1e7;
-
-// What a run is worth. The ladder is priced in dollars — the level-1 purse is one
-// cent — so the pool pays the same whatever the fighting token trades at, and a
-// hundred-dollar token pays a fraction of a token rather than a whole one.
-export const BASE_USD_PER_RUN = 0.01;
 // One boss per win: a player who has beaten three this week meets the fourth.
-// The ladder keeps its old shape as multiples of the base purse, so a cleared run
-// is worth about nineteen cents.
-const PRIZE_STEPS = [1, 2, 3.5, 5, 7.5];
-
+// The stake and the purse stay in token-sized amounts: a level costs 10 to 50
+// to enter and pays 20 up to 150, so a win is worth twice the stake and the
+// ladder never inflates the economy.
 export const BOSSES: Boss[] = [
-  {
-    level: 1,
-    name: 'MEGA WHALE',
-    hp: 900,
-    damage: 11,
-    interval: 2800,
-    prize_usd: BASE_USD_PER_RUN * PRIZE_STEPS[0],
-    color: '#ef4444',
-  },
-  {
-    level: 2,
-    name: 'RUG PULLER',
-    hp: 1250,
-    damage: 14,
-    interval: 2500,
-    prize_usd: BASE_USD_PER_RUN * PRIZE_STEPS[1],
-    color: '#f97316',
-  },
-  {
-    level: 3,
-    name: 'GAS GOBBLER',
-    hp: 1650,
-    damage: 17,
-    interval: 2300,
-    prize_usd: BASE_USD_PER_RUN * PRIZE_STEPS[2],
-    color: '#a855f7',
-  },
-  {
-    level: 4,
-    name: 'LIQUIDATOR',
-    hp: 2100,
-    damage: 20,
-    interval: 2100,
-    prize_usd: BASE_USD_PER_RUN * PRIZE_STEPS[3],
-    color: '#06b6d4',
-  },
-  {
-    level: 5,
-    name: 'BEAR KING',
-    hp: 2600,
-    damage: 24,
-    interval: 1900,
-    prize_usd: BASE_USD_PER_RUN * PRIZE_STEPS[4],
-    color: '#e11d48',
-  },
+  { level: 1, name: 'MEGA WHALE', hp: 900, damage: 11, interval: 2800, prize: 20, entry: 10, color: '#ef4444' },
+  { level: 2, name: 'RUG PULLER', hp: 1250, damage: 14, interval: 2500, prize: 40, entry: 20, color: '#f97316' },
+  { level: 3, name: 'GAS GOBBLER', hp: 1650, damage: 17, interval: 2300, prize: 70, entry: 30, color: '#a855f7' },
+  { level: 4, name: 'LIQUIDATOR', hp: 2100, damage: 20, interval: 2100, prize: 100, entry: 40, color: '#06b6d4' },
+  { level: 5, name: 'BEAR KING', hp: 2600, damage: 24, interval: 1900, prize: 150, entry: 50, color: '#e11d48' },
 ];
 
+export const ENTRY_AMOUNT = BOSSES[0].entry;
 export const BATTLE_SECONDS = 60;
 // Three losses per wallet per rolling 24 hours. Only a defeat counts — a win, a
 // cash out, or a run left saved between bosses costs nothing, so a player on a
@@ -81,53 +34,41 @@ export const DAILY_LOSS_LIMIT = 3;
 // A run that ends in defeat still pays half the bank it built.
 export const DEFEAT_PAYOUT_PERCENT = 50;
 // Every payout leaves the pool wallet, so one run can never be worth more than
-// this in dollars, whatever a record or a price feed says. The ladder tops out
-// near nineteen cents, so the ceiling only ever catches corrupt data.
-export const MAX_PAYOUT_USD = 0.25;
-// A win must at least take a couple of seconds and deal the boss's whole health
-// bar in damage; anything faster or lighter is not a real fight.
-export const MIN_WIN_SECONDS = 3;
+// this whatever a record says. The ladder tops out well below it (380 for a run
+// that starts at level 1), so the ceiling only ever catches corrupt data.
+export const MAX_RUN_PAYOUT = 500;
 
-// An amount on Stellar's seven-decimal grid, floored so a purse can never be
-// worth more than it was sized for.
-export function toStroops(amount: number): number {
-  const n = Number(amount);
-  if (!Number.isFinite(n) || n <= 0) return 0;
-  return Math.floor(n * STROOP_SCALE) / STROOP_SCALE;
-}
-
-// A purse in the token being fought: its dollar value at the run's price.
-export function quotaTokens(usd: number, priceUsd: number): number {
-  if (!(usd > 0) || !(priceUsd > 0)) return 0;
-  return toStroops(usd / priceUsd);
-}
-
-// The most one run may pay out, in the token being fought.
-export function payoutCapTokens(priceUsd: number): number {
-  return quotaTokens(MAX_PAYOUT_USD, priceUsd);
+// The most a run starting at this level can bank: the purses of the boss it faces
+// and every boss above it. The pool must hold this much before a player is
+// allowed to pay an entry for the run.
+export function runMaxBank(startLevel: number): number {
+  const from = Math.max(1, Math.floor(startLevel || 1));
+  return BOSSES.filter((b) => b.level >= from).reduce((sum, b) => sum + b.prize, 0);
 }
 
 export function defeatPayout(bank: number, levelsBeaten: number): number {
   if (!levelsBeaten || !bank || bank <= 0) return 0;
-  return toStroops(bank * (DEFEAT_PAYOUT_PERCENT / 100));
+  return Math.floor(bank * (DEFEAT_PAYOUT_PERCENT / 100));
 }
+// A win must at least take a couple of seconds and deal the boss's whole health
+// bar in damage; anything faster or lighter is not a real fight.
+export const MIN_WIN_SECONDS = 3;
 
 export function bossFor(defeated: number): Boss {
   const index = Math.min(Math.max(Math.floor(defeated || 0), 0), BOSSES.length - 1);
   return BOSSES[index];
 }
 
-// What the client is allowed to know about the boss before the fight starts. The
-// purse is in tokens, so it stays null until the token's price is known.
-export function publicBoss(boss: Boss, prizeTokens?: number | null) {
+// What the client is allowed to know about the boss before the fight starts.
+export function publicBoss(boss: Boss) {
   return {
     level: boss.level,
     name: boss.name,
     hp: boss.hp,
     damage: boss.damage,
     interval: boss.interval,
-    prize_usd: boss.prize_usd,
-    prize: prizeTokens == null ? null : toStroops(prizeTokens),
+    prize: boss.prize,
+    entry: boss.entry,
     color: boss.color,
   };
 }
@@ -143,9 +84,6 @@ export function weekKey(date: Date = new Date()): string {
 }
 
 type Trade = any;
-
-const HORIZON = 'https://horizon.stellar.org';
-const USDC_ISSUER = 'GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN';
 
 async function fetchTrades(url: string): Promise<Trade[]> {
   try {
@@ -163,67 +101,6 @@ function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-}
-
-// XLM priced in dollars: USDC is a dollar, and the XLM/USDC book quotes one XLM
-// in it.
-export async function xlmUsdPrice(): Promise<number | null> {
-  try {
-    const res = await fetch(
-      `${HORIZON}/order_book?selling_asset_type=native&buying_asset_type=credit_alphanum4` +
-        `&buying_asset_code=USDC&buying_asset_issuer=${USDC_ISSUER}&limit=1`,
-      { signal: AbortSignal.timeout(6000) }
-    );
-    if (!res.ok) return null;
-    const book = await res.json();
-    const bid = parseFloat(book?.bids?.[0]?.price);
-    const ask = parseFloat(book?.asks?.[0]?.price);
-    const prices = [bid, ask].filter((p) => p > 0);
-    if (!prices.length) return null;
-    return prices.reduce((sum, p) => sum + p, 0) / prices.length;
-  } catch {
-    return null;
-  }
-}
-
-// The token's price in XLM, read from its recent fills the same way the market
-// screens read it. Both directions of the pair are read, so a token that has only
-// ever sold still has a price.
-export async function tokenXlmPrice(code: string, issuer: string): Promise<number | null> {
-  const type = code.length <= 4 ? 'credit_alphanum4' : 'credit_alphanum12';
-  const side = `asset_type=${type}&asset_code=${encodeURIComponent(code)}&asset_issuer=${encodeURIComponent(issuer)}`;
-  const [base, counter] = await Promise.all([
-    fetchTrades(`${HORIZON}/trades?base_${side}&counter_asset_type=native&limit=20&order=desc`),
-    fetchTrades(`${HORIZON}/trades?counter_${side}&base_asset_type=native&limit=20&order=desc`),
-  ]);
-
-  const prices = [...base, ...counter]
-    .map((t) => {
-      const n = parseFloat(t.price?.n);
-      const d = parseFloat(t.price?.d);
-      if (!n || !d) return 0;
-      const isTokenBase = t.base_asset_code === code && t.base_asset_issuer === issuer;
-      return isTokenBase ? n / d : d / n;
-    })
-    .filter((p) => p > 0);
-
-  if (!prices.length) return null;
-  return median(prices);
-}
-
-// What one token is worth in dollars: its XLM pair price times XLM's own dollar
-// price. A listing's stored XLM price stands in when the pair has not traded yet.
-export async function tokenPriceUsd(
-  code: string,
-  issuer: string,
-  storedXlmPrice?: number | null
-): Promise<number | null> {
-  if (!code || !issuer) return null;
-  const [xlmUsd, liveXlm] = await Promise.all([xlmUsdPrice(), tokenXlmPrice(code, issuer)]);
-  const stored = Number(storedXlmPrice);
-  const tokenXlm = liveXlm && liveXlm > 0 ? liveXlm : stored > 0 ? stored : null;
-  if (!tokenXlm || !xlmUsd || !(xlmUsd > 0)) return null;
-  return tokenXlm * xlmUsd;
 }
 
 // The token's own 24h move, read from the fills the same way the app's market
