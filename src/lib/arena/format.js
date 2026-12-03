@@ -8,6 +8,13 @@ export function fmtAmount(n) {
   return v.toLocaleString(undefined, { maximumFractionDigits: 6 });
 }
 
+// A purse in dollars. The ladder pays cents, so the small ones keep a third
+// decimal instead of rounding away to zero.
+export function fmtUsd(n) {
+  const v = Number(n) || 0;
+  return `$${v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })}`;
+}
+
 export function fmtChange(n) {
   if (n == null || isNaN(n)) return '—';
   const v = Number(n);

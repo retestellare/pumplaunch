@@ -1,6 +1,6 @@
 import { Banknote, BookmarkCheck, ChevronRight, Loader2, Trophy, Lock } from 'lucide-react';
 import TokenIcon from '@/components/TokenIcon';
-import { fmtAmount } from '@/lib/arena/format';
+import { fmtAmount, fmtUsd } from '@/lib/arena/format';
 
 // Between two bosses: the bank is whole and the player chooses whether to take
 // it now or risk it on the next level.
@@ -46,7 +46,11 @@ export default function ArenaRunPanel({
           <div className="shrink-0 text-right">
             <div className="text-[9px] font-black uppercase tracking-[.16em] text-white/30">Purse</div>
             <div className="text-[12px] font-black tabular-nums text-[#10B981]">
-              {nextBoss ? `+${fmtAmount(nextBoss.prize)}` : '—'}
+              {nextBoss
+                ? nextBoss.prize != null
+                  ? `+${fmtAmount(nextBoss.prize)}`
+                  : fmtUsd(nextBoss.prize_usd)
+                : '—'}
             </div>
           </div>
         </div>

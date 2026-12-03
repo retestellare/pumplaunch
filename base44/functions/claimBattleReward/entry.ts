@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { ADDRESS_RE, proofIsValid } from '../../shared/walletProof.ts';
-import { MAX_RUN_PAYOUT } from '../../shared/arena.ts';
+import { payoutCapTokens, toStroops, tokenPriceUsd } from '../../shared/arena.ts';
 import { acquireLock, releaseLock } from '../../shared/plunch.ts';
 import {
   payoutLanded,
@@ -53,7 +53,6 @@ export default async function (req: Request): Promise<Response> {
     }
 
     const code = String(session.token_code || '');
-    const amount = Math.min(Math.floor(session.reward_amount), MAX_RUN_PAYOUT);
 
     // An already-paid run answers with the payment it made: a second claim is a
     // receipt, never a second transfer.
@@ -73,13 +72,33 @@ export default async function (req: Request): Promise<Response> {
     // The issuer decides which asset is paid: the run records it, and older runs
     // are matched back to their listing.
     let issuer = String(session.token_issuer || '');
+    let storedXlm = 0;
     if (!issuer) {
       const byId = session.token_id ? await db.Token.get(session.token_id).catch(() => null) : null;
       const listed = byId || rows(await db.Token.filter({ asset_code: code }, '-created_date', 1))[0] || null;
       issuer = String(listed?.issuer || '');
+      storedXlm = Number(listed?.price) || 0;
     }
     if (!issuer) {
       return Response.json({ error: 'This token is no longer listed, so it cannot be paid out.' }, { status: 400 });
+    }
+
+    // A payout is worth dollars, so it is sized against the token's price: the
+    // live one first, then the price the run was opened at. Without a price the
+    // claim waits rather than paying an amount nobody can value.
+    const livePrice = Number(await tokenPriceUsd(code, issuer, storedXlm)) || 0;
+    const priceUsd = livePrice > 0 ? livePrice : Number(session.token_price_usd) || 0;
+    if (!(priceUsd > 0)) {
+      return Response.json(
+        {
+          error: `${code} has no live price right now, so its payout is paused — tap claim again in a moment.`,
+        },
+        { status: 400 }
+      );
+    }
+    const amount = Math.min(toStroops(session.reward_amount), payoutCapTokens(priceUsd));
+    if (!(amount > 0)) {
+      return Response.json({ error: 'This payout is smaller than one unit of the token.' }, { status: 400 });
     }
 
     const holder = `${session.id}:${Date.now()}`;

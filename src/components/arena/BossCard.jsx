@@ -1,4 +1,4 @@
-import { DIFFICULTY_LABEL } from '@/lib/arena/format';
+import { DIFFICULTY_LABEL, fmtUsd } from '@/lib/arena/format';
 
 // The boss on deck: level, difficulty, HP and what a win is worth.
 export default function BossCard({ boss, defeated = 0 }) {
@@ -18,8 +18,9 @@ export default function BossCard({ boss, defeated = 0 }) {
           </div>
         </div>
         <div className="text-right shrink-0">
-          <div className="text-[9px] uppercase tracking-[.16em] text-white/35">Prize</div>
-          <div className="text-sm font-black text-[#10B981]">{boss.prize.toLocaleString()}</div>
+          <div className="text-[9px] uppercase tracking-[.16em] text-white/35">Purse</div>
+          <div className="text-sm font-black text-[#10B981]">{fmtUsd(boss.prize_usd)}</div>
+          <div className="text-[9px] font-bold text-white/30">in your fighter</div>
         </div>
       </div>
 
