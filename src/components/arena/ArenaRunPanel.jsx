@@ -1,10 +1,20 @@
-import { Banknote, ChevronRight, Loader2, Trophy, Lock } from 'lucide-react';
+import { Banknote, BookmarkCheck, ChevronRight, Loader2, Trophy, Lock } from 'lucide-react';
 import TokenIcon from '@/components/TokenIcon';
 import { fmtAmount } from '@/lib/arena/format';
 
 // Between two bosses: the bank is whole and the player chooses whether to take
 // it now or risk it on the next level.
-export default function ArenaRunPanel({ run, bank, levels, nextBoss, canContinue, cashing, onCashOut, onContinue }) {
+export default function ArenaRunPanel({
+  run,
+  bank,
+  levels,
+  nextBoss,
+  canContinue,
+  cashing,
+  onCashOut,
+  onContinue,
+  onSave,
+}) {
   const symbol = run.token?.symbol || 'tokens';
 
   return (
@@ -66,10 +76,19 @@ export default function ArenaRunPanel({ run, bank, levels, nextBoss, canContinue
               </>
             )}
           </button>
+
+          <button
+            onClick={onSave}
+            disabled={cashing}
+            className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-[#1B2620] text-[10px] font-black uppercase tracking-[.08em] text-white/45 transition active:scale-[0.99] disabled:opacity-50"
+          >
+            <BookmarkCheck size={13} /> Save &amp; resume later
+          </button>
         </div>
 
         <p className="mt-3 text-[10px] leading-relaxed text-white/30">
-          Cash out keeps 100% of the bank. Lose the next fight and you keep 50%.
+          Cash out keeps 100% of the bank. Lose the next fight and you keep 50%. Not cashing out? The run stays
+          saved at this level and bank — resume it later today or tomorrow, no new daily run spent.
         </p>
       </div>
     </div>

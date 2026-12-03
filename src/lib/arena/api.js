@@ -13,11 +13,11 @@ async function call(name, payload) {
 }
 
 export async function arenaStatus(wallet) {
-  if (!wallet) return { boss: FALLBACK_BOSS, defeated: 0, entry_amount: ENTRY_COST };
+  if (!wallet) return { boss: FALLBACK_BOSS, defeated: 0, entry_amount: ENTRY_COST, reset_at: null, saved_run: null };
   try {
     return await call('arenaBattle', { action: 'status', wallet });
   } catch {
-    return { boss: FALLBACK_BOSS, defeated: 0, entry_amount: ENTRY_COST };
+    return { boss: FALLBACK_BOSS, defeated: 0, entry_amount: ENTRY_COST, reset_at: null, saved_run: null };
   }
 }
 

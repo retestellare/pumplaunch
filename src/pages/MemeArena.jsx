@@ -7,6 +7,8 @@ import BossCard from '@/components/arena/BossCard';
 import BonusChips from '@/components/arena/BonusChips';
 import ArenaBattle from '@/components/arena/ArenaBattle';
 import ArenaRunPanel from '@/components/arena/ArenaRunPanel';
+import ArenaDailyRuns from '@/components/arena/ArenaDailyRuns';
+import ArenaSavedRun from '@/components/arena/ArenaSavedRun';
 import ArenaResult from '@/components/arena/ArenaResult';
 import ArenaLeaderboard from '@/components/arena/ArenaLeaderboard';
 import { useWallet } from '@/lib/wallet';
@@ -82,6 +84,10 @@ export default function MemeArena() {
   const entry = status.entry_amount || ENTRY_COST;
   const runsLeft = status.runs_left ?? 3;
   const outOfRuns = runsLeft <= 0;
+  const saved = status.saved_run || null;
+  const savedToken =
+    tokens.find((t) => t.asset_code === saved?.token_code) ||
+    (saved ? { symbol: saved.token_code, asset_code: saved.token_code } : null);
 
   const start = async (demo) => {
     if (!selected) return;
@@ -214,6 +220,7 @@ export default function MemeArena() {
       const data = await continueRun({ wallet: wallet.address, sessionId: run.session.id });
       setRun((r) => ({ ...r, session: data.session, boss: data.boss, nextBoss: null, canContinue: false }));
       setResult(null);
+      refreshStatus();
       setPhase('battle');
     } catch (e) {
       toast({ variant: 'destructive', title: 'Could not start the next level', description: e.message });
@@ -223,19 +230,19 @@ export default function MemeArena() {
   };
 
   // Take the whole bank, close the run, then claim what it is worth.
-  const cashOut = async () => {
-    if (!run?.session) return;
+  const closeRun = async (session, token, boss) => {
+    if (!session?.id) return;
     setCashing(true);
     try {
-      const data = await cashOutRun({ wallet: wallet.address, sessionId: run.session.id });
+      const data = await cashOutRun({ wallet: wallet.address, sessionId: session.id });
       const closed = data.session;
-      setRun((r) => (r ? { ...r, session: closed } : r));
+      setRun({ demo: false, token, boss, session: closed });
       setResult({
         result: 'won',
         kind: 'cashed',
         demo: false,
-        token: run.token,
-        boss: run.boss,
+        token,
+        boss,
         damage: closed.damage_dealt || 0,
         crits: 0,
         elapsed: closed.elapsed_seconds || 0,
@@ -260,10 +267,69 @@ export default function MemeArena() {
     }
   };
 
+  const cashOut = () => {
+    if (!run?.session) return;
+    closeRun(run.session, run.token, run.boss);
+  };
+
+  // Picking a saved run back up continues the very same run: no new attempt.
+  const resumeSaved = async () => {
+    if (!saved || !wallet?.address) return;
+    setStarting(true);
+    try {
+      const data = await continueRun({ wallet: wallet.address, sessionId: saved.id });
+      setRun({
+        demo: false,
+        token: savedToken,
+        boss: data.boss,
+        attackBonus: data.attack_bonus || 0,
+        session: data.session,
+      });
+      setResult(null);
+      refreshStatus();
+      setPhase('battle');
+    } catch (e) {
+      toast({ variant: 'destructive', title: 'Could not resume the run', description: e.message });
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  const cashOutSaved = () => {
+    if (!saved) return;
+    closeRun({ id: saved.id }, savedToken, null);
+  };
+
+  // Leaving the run open keeps it on the server exactly where it stands.
+  const saveForLater = () => {
+    const s = run?.session;
+    if (s) {
+      setStatus((prev) => ({
+        ...prev,
+        saved_run: {
+          id: s.id,
+          token_code: s.token_code,
+          token_id: s.token_id || '',
+          boss_level: s.boss_level || 1,
+          run_bank: s.run_bank || 0,
+          levels_beaten: s.levels_beaten || 0,
+          next_boss: run.nextBoss || null,
+          can_continue: !!run.canContinue,
+        },
+      }));
+    }
+    setRun(null);
+    setResult(null);
+    setPhase('select');
+    refreshStatus();
+    toast({ title: 'Run saved', description: 'Your bank stays banked — resume it any time.' });
+  };
+
   const reset = () => {
     setPhase('select');
     setRun(null);
     setResult(null);
+    refreshStatus();
   };
 
   if (phase === 'battle' && run) {
@@ -301,6 +367,7 @@ export default function MemeArena() {
           cashing={cashing}
           onCashOut={cashOut}
           onContinue={nextLevel}
+          onSave={saveForLater}
         />
       </PageLayout>
     );
@@ -335,6 +402,16 @@ export default function MemeArena() {
           </p>
           <Swords className="absolute -right-3 -bottom-3 text-[#10B981]/10" size={104} />
         </div>
+
+        <ArenaDailyRuns runsLeft={runsLeft} resetAt={status.reset_at} onExpire={refreshStatus} />
+
+        <ArenaSavedRun
+          saved={saved}
+          token={savedToken}
+          busy={starting || cashing}
+          onResume={resumeSaved}
+          onCashOut={cashOutSaved}
+        />
 
         <BossCard boss={status.boss} defeated={status.defeated || 0} />
 
@@ -377,8 +454,8 @@ export default function MemeArena() {
           </button>
           <p className="text-center text-[10px] text-white/35">
             {outOfRuns
-              ? '3 runs used in the last 24 hours — the arena reopens as they expire.'
-              : `${runsLeft} of 3 runs left in 24h · cash out between bosses, keep 50% on a loss`}
+              ? 'New runs unlock as your oldest one ages out — the timer above counts it down.'
+              : 'Cash out between bosses, keep 50% on a loss.'}
           </p>
           <p className="text-center text-[10px] text-white/25">
             Ranked fights ask your wallet to sign a free message once a week.

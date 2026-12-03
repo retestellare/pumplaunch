@@ -48,18 +48,53 @@ async function fighterRow(db: any, wallet: string, week: string) {
   return rows(found)[0] || null;
 }
 
-// Runs opened in the last 24 hours, newest first. The limit is small, so the
-// newest few records are enough to know whether the wallet is spent.
-async function runsUsed(db: any, wallet: string): Promise<number> {
+// Runs opened in the last 24 hours. The limit is small, so the newest few
+// records are enough to know whether the wallet is spent — and when the oldest
+// of them frees the next slot again.
+async function runsWindow(
+  db: any,
+  wallet: string
+): Promise<{ used: number; resetAt: string | null }> {
   const cutoff = Date.now() - 24 * 60 * 60 * 1000;
   const found = await db.BattleSession.filter(
     { wallet_address: wallet, demo: false },
-    { sort: '-created_at', limit: DAILY_RUN_LIMIT }
+    { sort: '-created_at', limit: 20 }
   );
-  return rows(found).filter((s: any) => {
-    const at = new Date(s.created_at || s.created_date).getTime();
-    return Number.isFinite(at) && at >= cutoff;
-  }).length;
+  const recent = rows(found)
+    .map((s: any) => new Date(s.created_at || s.created_date).getTime())
+    .filter((at: number) => Number.isFinite(at) && at >= cutoff)
+    .sort((a: number, b: number) => a - b);
+  return {
+    used: recent.length,
+    resetAt:
+      recent.length >= DAILY_RUN_LIMIT
+        ? new Date(recent[0] + 24 * 60 * 60 * 1000).toISOString()
+        : null,
+  };
+}
+
+// A run left between two bosses waits for its player: it keeps its level and its
+// whole bank, and picking it back up costs no daily attempt.
+async function savedRun(db: any, wallet: string) {
+  const found = await db.BattleSession.filter(
+    { wallet_address: wallet, demo: false, status: 'between' },
+    { sort: '-created_date', limit: 1 }
+  );
+  const session = rows(found)[0];
+  if (!session) return null;
+  const level = session.boss_level || 1;
+  const next = bossFor(level);
+  return {
+    id: session.id,
+    token_code: session.token_code,
+    token_id: session.token_id || '',
+    boss_level: level,
+    run_bank: session.run_bank || 0,
+    levels_beaten: session.levels_beaten || 0,
+    next_boss: publicBoss(next),
+    can_continue: level < BOSSES.length,
+    saved_at: session.updated_date || session.created_at || null,
+  };
 }
 
 async function bumpLeaderboard(db: any, { wallet, tokenCode, won, damage, prize }: any) {
@@ -133,12 +168,17 @@ export default async function (req: Request): Promise<Response> {
           boss: publicBoss(first),
           entry_amount: first.entry,
           runs_left: DAILY_RUN_LIMIT,
+          reset_at: null,
+          saved_run: null,
         });
       }
       const fighter = await fighterRow(db, wallet, week);
       const defeated = fighter?.bosses_defeated || 0;
       const onDeck = bossFor(defeated);
-      const used = await runsUsed(db, wallet);
+      const [{ used, resetAt }, saved] = await Promise.all([
+        runsWindow(db, wallet),
+        savedRun(db, wallet),
+      ]);
       return Response.json({
         week,
         defeated,
@@ -148,6 +188,8 @@ export default async function (req: Request): Promise<Response> {
         wins: fighter?.wins || 0,
         runs_used: used,
         runs_left: Math.max(0, DAILY_RUN_LIMIT - used),
+        reset_at: resetAt,
+        saved_run: saved,
       });
     }
 
@@ -167,7 +209,7 @@ export default async function (req: Request): Promise<Response> {
         return Response.json({ error: 'Pick a token to fight with' }, { status: 400 });
       }
 
-      const used = await runsUsed(db, wallet);
+      const { used } = await runsWindow(db, wallet);
       if (used >= DAILY_RUN_LIMIT) {
         return Response.json(
           { error: `Daily limit reached — ${DAILY_RUN_LIMIT} runs every 24 hours` },
