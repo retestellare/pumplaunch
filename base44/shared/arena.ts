@@ -27,9 +27,10 @@ export const BOSSES: Boss[] = [
 
 export const ENTRY_AMOUNT = BOSSES[0].entry;
 export const BATTLE_SECONDS = 60;
-// Three runs per wallet per rolling 24 hours. A run is one entry fee: the fights
-// inside it are free, so a deep run is never cut short by the daily limit.
-export const DAILY_RUN_LIMIT = 3;
+// Three losses per wallet per rolling 24 hours. Only a defeat counts — a win, a
+// cash out, or a run left saved between bosses costs nothing, so a player on a
+// good streak keeps fighting.
+export const DAILY_LOSS_LIMIT = 3;
 // A run that ends in defeat still pays half the bank it built.
 export const DEFEAT_PAYOUT_PERCENT = 50;
 

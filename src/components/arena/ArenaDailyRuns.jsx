@@ -13,9 +13,9 @@ const clock = (total) => {
   return [h, m, s].map((n) => String(n).padStart(2, '0')).join(':');
 };
 
-// The wallet's daily allowance, and — once it is spent — the live countdown to
-// the moment the oldest run ages out and the arena opens again.
-export default function ArenaDailyRuns({ runsLeft = 3, limit = 3, resetAt, onExpire }) {
+// The wallet's daily loss allowance, and — once it is spent — the live countdown
+// to the moment the oldest loss ages out and the arena opens again.
+export default function ArenaDailyRuns({ lossesLeft = 3, limit = 3, resetAt, onExpire }) {
   const [left, setLeft] = useState(() => (resetAt ? secsLeft(resetAt) : 0));
   const fired = useRef(false);
   const expire = useRef(onExpire);
@@ -39,7 +39,7 @@ export default function ArenaDailyRuns({ runsLeft = 3, limit = 3, resetAt, onExp
     return () => clearInterval(id);
   }, [resetAt]);
 
-  const out = runsLeft <= 0;
+  const out = lossesLeft <= 0;
 
   return (
     <div
@@ -51,10 +51,10 @@ export default function ArenaDailyRuns({ runsLeft = 3, limit = 3, resetAt, onExp
         <Swords size={15} className={out ? 'text-[#ff4d6d]' : 'text-[#10B981]'} />
         <div>
           <div className={`text-[11px] font-black uppercase tracking-[.1em] ${out ? 'text-[#ff4d6d]' : 'text-white/80'}`}>
-            {out ? 'No runs left today' : `${runsLeft}/${limit} daily runs left`}
+            {out ? 'No losses left today' : `${lossesLeft}/${limit} losses left today`}
           </div>
           <div className="mt-0.5 text-[9px] uppercase tracking-[.1em] text-white/30">
-            {out ? 'Next run unlocks in' : 'One run per boss fight'}
+            {out ? 'New fights unlock in' : 'Only defeats count'}
           </div>
         </div>
       </div>
@@ -68,7 +68,7 @@ export default function ArenaDailyRuns({ runsLeft = 3, limit = 3, resetAt, onExp
           {Array.from({ length: limit }).map((_, i) => (
             <span
               key={i}
-              className={`h-2 w-2 rounded-full ${i < runsLeft ? 'bg-[#10B981]' : 'bg-white/15'}`}
+              className={`h-2 w-2 rounded-full ${i < lossesLeft ? 'bg-[#10B981]' : 'bg-white/15'}`}
             />
           ))}
         </span>

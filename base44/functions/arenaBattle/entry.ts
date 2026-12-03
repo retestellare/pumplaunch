@@ -3,7 +3,7 @@ import { ADDRESS_RE, proofIsValid } from '../../shared/walletProof.ts';
 import {
   BOSSES,
   BATTLE_SECONDS,
-  DAILY_RUN_LIMIT,
+  DAILY_LOSS_LIMIT,
   DEFEAT_PAYOUT_PERCENT,
   MIN_WIN_SECONDS,
   bossFor,
@@ -48,26 +48,27 @@ async function fighterRow(db: any, wallet: string, week: string) {
   return rows(found)[0] || null;
 }
 
-// Runs opened in the last 24 hours. The limit is small, so the newest few
-// records are enough to know whether the wallet is spent — and when the oldest
-// of them frees the next slot again.
-async function runsWindow(
+// Losses in the last 24 hours. Only a run that ended in defeat counts: wins,
+// cash outs and saved runs leave the allowance untouched. The limit is small, so
+// the newest few records are enough to know whether the wallet is spent — and
+// when the oldest of them frees the next slot again.
+async function lossesWindow(
   db: any,
   wallet: string
 ): Promise<{ used: number; resetAt: string | null }> {
   const cutoff = Date.now() - 24 * 60 * 60 * 1000;
   const found = await db.BattleSession.filter(
-    { wallet_address: wallet, demo: false },
-    { sort: '-created_at', limit: 20 }
+    { wallet_address: wallet, demo: false, status: 'lost' },
+    { sort: '-ended_at', limit: 20 }
   );
   const recent = rows(found)
-    .map((s: any) => new Date(s.created_at || s.created_date).getTime())
+    .map((s: any) => new Date(s.ended_at || s.created_at || s.created_date).getTime())
     .filter((at: number) => Number.isFinite(at) && at >= cutoff)
     .sort((a: number, b: number) => a - b);
   return {
     used: recent.length,
     resetAt:
-      recent.length >= DAILY_RUN_LIMIT
+      recent.length >= DAILY_LOSS_LIMIT
         ? new Date(recent[0] + 24 * 60 * 60 * 1000).toISOString()
         : null,
   };
@@ -167,7 +168,7 @@ export default async function (req: Request): Promise<Response> {
           defeated: 0,
           boss: publicBoss(first),
           entry_amount: first.entry,
-          runs_left: DAILY_RUN_LIMIT,
+          losses_left: DAILY_LOSS_LIMIT,
           reset_at: null,
           saved_run: null,
         });
@@ -176,7 +177,7 @@ export default async function (req: Request): Promise<Response> {
       const defeated = fighter?.bosses_defeated || 0;
       const onDeck = bossFor(defeated);
       const [{ used, resetAt }, saved] = await Promise.all([
-        runsWindow(db, wallet),
+        lossesWindow(db, wallet),
         savedRun(db, wallet),
       ]);
       return Response.json({
@@ -186,8 +187,8 @@ export default async function (req: Request): Promise<Response> {
         entry_amount: onDeck.entry,
         battles: fighter?.battles || 0,
         wins: fighter?.wins || 0,
-        runs_used: used,
-        runs_left: Math.max(0, DAILY_RUN_LIMIT - used),
+        losses_used: used,
+        losses_left: Math.max(0, DAILY_LOSS_LIMIT - used),
         reset_at: resetAt,
         saved_run: saved,
       });
@@ -209,10 +210,13 @@ export default async function (req: Request): Promise<Response> {
         return Response.json({ error: 'Pick a token to fight with' }, { status: 400 });
       }
 
-      const { used } = await runsWindow(db, wallet);
-      if (used >= DAILY_RUN_LIMIT) {
+      // Only defeats close the arena: a player who keeps winning may keep going.
+      const { used } = await lossesWindow(db, wallet);
+      if (used >= DAILY_LOSS_LIMIT) {
         return Response.json(
-          { error: `Daily limit reached — ${DAILY_RUN_LIMIT} runs every 24 hours` },
+          {
+            error: `Daily loss limit reached — ${DAILY_LOSS_LIMIT} losses every 24 hours. Cash out any saved run or come back when the timer ends.`,
+          },
           { status: 429 }
         );
       }

@@ -26,7 +26,7 @@ export default function MemeArena() {
   const [tokens, setTokens] = useState([]);
   const [loadingTokens, setLoadingTokens] = useState(true);
   const [selectedKey, setSelectedKey] = useState(null);
-  const [status, setStatus] = useState({ boss: FALLBACK_BOSS, defeated: 0, entry_amount: ENTRY_COST, runs_left: 3 });
+  const [status, setStatus] = useState({ boss: FALLBACK_BOSS, defeated: 0, entry_amount: ENTRY_COST, losses_left: 3 });
   const [board, setBoard] = useState({ fighters: [], tokens: [] });
 
   const [phase, setPhase] = useState('select');
@@ -82,8 +82,8 @@ export default function MemeArena() {
   const selected = tokens.find((t) => t.key === selectedKey) || tokens[0] || null;
   const heldCount = tokens.filter((t) => t.balance > 0).length;
   const entry = status.entry_amount || ENTRY_COST;
-  const runsLeft = status.runs_left ?? 3;
-  const outOfRuns = runsLeft <= 0;
+  const lossesLeft = status.losses_left ?? 3;
+  const outOfLosses = lossesLeft <= 0;
   const saved = status.saved_run || null;
   const savedToken =
     tokens.find((t) => t.asset_code === saved?.token_code) ||
@@ -403,7 +403,7 @@ export default function MemeArena() {
           <Swords className="absolute -right-3 -bottom-3 text-[#10B981]/10" size={104} />
         </div>
 
-        <ArenaDailyRuns runsLeft={runsLeft} resetAt={status.reset_at} onExpire={refreshStatus} />
+        <ArenaDailyRuns lossesLeft={lossesLeft} resetAt={status.reset_at} onExpire={refreshStatus} />
 
         <ArenaSavedRun
           saved={saved}
@@ -435,14 +435,14 @@ export default function MemeArena() {
         <div className="space-y-2">
           <button
             onClick={() => start(false)}
-            disabled={!selected || starting || outOfRuns}
+            disabled={!selected || starting || outOfLosses}
             className="flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-[#10B981] text-[13px] font-black uppercase tracking-[.08em] text-[#04100b] shadow-[0_0_24px_rgba(16,185,129,.35)] transition active:scale-[0.99] disabled:opacity-50"
           >
             {starting ? <Loader2 size={18} className="animate-spin" /> : <Swords size={18} />}
             {starting
               ? 'Preparing fight…'
-              : outOfRuns
-                ? 'Daily limit reached'
+              : outOfLosses
+                ? 'Daily loss limit reached'
                 : `Fight · ${entry} ${selected?.symbol || 'tokens'}`}
           </button>
           <button
@@ -453,9 +453,9 @@ export default function MemeArena() {
             <Play size={15} /> Free demo
           </button>
           <p className="text-center text-[10px] text-white/35">
-            {outOfRuns
-              ? 'New runs unlock as your oldest one ages out — the timer above counts it down.'
-              : 'Cash out between bosses, keep 50% on a loss.'}
+            {outOfLosses
+              ? 'New fights unlock as your oldest loss ages out — the timer above counts it down. A saved run can still be cashed out.'
+              : 'Only defeats use up your daily 3 — wins and cash outs are free.'}
           </p>
           <p className="text-center text-[10px] text-white/25">
             Ranked fights ask your wallet to sign a free message once a week.
