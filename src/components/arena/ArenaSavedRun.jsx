@@ -54,7 +54,7 @@ export default function ArenaSavedRun({ saved, token, busy, onResume, onCashOut 
       </div>
 
       <p className="mt-2 text-center text-[9px] text-white/30">
-        Saved at level {saved.boss_level} — resuming costs no daily run.
+        Saved at level {saved.boss_level} — resuming costs no daily loss.
       </p>
     </div>
   );

@@ -59,9 +59,14 @@ async function lossesWindow(
   const cutoff = Date.now() - 24 * 60 * 60 * 1000;
   const found = await db.BattleSession.filter(
     { wallet_address: wallet, demo: false, status: 'lost' },
-    { sort: '-ended_at', limit: 20 }
+    { sort: '-ended_at', limit: 50 }
   );
+  // Only a defeat inside the rolling window spends an allowance. The status is
+  // checked again here, so a session that is not a loss — a win, a cash out, a
+  // run saved between bosses, a demo, an abandoned fight — can never be counted
+  // against the player, whatever the query hands back.
   const recent = rows(found)
+    .filter((s: any) => s.status === 'lost' && s.demo !== true)
     .map((s: any) => new Date(s.ended_at || s.created_at || s.created_date).getTime())
     .filter((at: number) => Number.isFinite(at) && at >= cutoff)
     .sort((a: number, b: number) => a - b);

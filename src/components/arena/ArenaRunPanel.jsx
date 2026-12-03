@@ -88,7 +88,7 @@ export default function ArenaRunPanel({
 
         <p className="mt-3 text-[10px] leading-relaxed text-white/30">
           Cash out keeps 100% of the bank. Lose the next fight and you keep 50%. Not cashing out? The run stays
-          saved at this level and bank — resume it later today or tomorrow, no new daily run spent.
+          saved at this level and bank — resume it later today or tomorrow, no daily loss used.
         </p>
       </div>
     </div>

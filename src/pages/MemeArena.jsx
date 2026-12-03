@@ -455,7 +455,7 @@ export default function MemeArena() {
           <p className="text-center text-[10px] text-white/35">
             {outOfLosses
               ? 'New fights unlock as your oldest loss ages out — the timer above counts it down. A saved run can still be cashed out.'
-              : 'Only defeats use up your daily 3 — wins and cash outs are free.'}
+              : 'Only defeats use a daily loss — wins, cash outs and saved runs are free.'}
           </p>
           <p className="text-center text-[10px] text-white/25">
             Ranked fights ask your wallet to sign a free message once a week.
