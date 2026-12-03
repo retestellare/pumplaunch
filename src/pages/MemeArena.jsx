@@ -100,7 +100,7 @@ export default function MemeArena() {
 
   const selected = tokens.find((t) => t.key === selectedKey) || tokens[0] || null;
   const heldCount = tokens.filter((t) => t.balance > 0).length;
-  // What the 0.01 XLM a fight is valued at comes to in the chosen fighter.
+  // What the 0.001 XLM a fight is valued at comes to in the chosen fighter.
   const entryEquivalent = selected?.price > 0 ? tokensForXlm(ENTRY_XLM, selected.price) : 0;
   const lossesLeft = status.losses_left ?? 3;
   const outOfLosses = lossesLeft <= 0;

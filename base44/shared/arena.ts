@@ -16,10 +16,10 @@ export type Boss = {
 // One boss per win: a player who has beaten three this week meets the fourth.
 // The ladder keeps its own figures in units — a level costs 10 to 50 and pays 20
 // up to 150 — but those units are priced in XLM, never in the fighter's tokens:
-// one unit is a tenth of the 0.01 XLM entry, so level 1 costs 0.01 XLM and pays
-// 0.02 whatever the token is worth, and an expensive fighter is no longer a
+// one unit is a tenth of the 0.001 XLM entry, so level 1 costs 0.001 XLM and pays
+// 0.002 whatever the token is worth, and an expensive fighter is no longer a
 // jackpot for the pool.
-export const ENTRY_XLM = 0.01;
+export const ENTRY_XLM = 0.001;
 const UNIT_XLM = ENTRY_XLM / 10;
 
 export const BOSSES: Boss[] = [
@@ -39,7 +39,7 @@ export const DAILY_LOSS_LIMIT = 3;
 // A run that ends in defeat still pays half the bank it built.
 export const DEFEAT_PAYOUT_PERCENT = 50;
 // Every payout leaves the pool wallet, so one run can never be worth more than
-// this many XLM whatever a record says. The ladder tops out well below it (0.38
+// this many XLM whatever a record says. The ladder tops out well below it (0.038
 // XLM for a run that starts at level 1), so the ceiling only catches bad data.
 export const MAX_RUN_PAYOUT_XLM = 0.5;
 
