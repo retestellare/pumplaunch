@@ -13,9 +13,10 @@ const clock = (total) => {
   return [h, m, s].map((n) => String(n).padStart(2, '0')).join(':');
 };
 
-// The wallet's daily loss allowance, and — once it is spent — the live countdown
-// to the moment the oldest loss ages out and the arena opens again.
-export default function ArenaDailyRuns({ lossesLeft = 3, limit = 3, resetAt, onExpire }) {
+// The wallet's daily level allowance — five levels per rolling 24 hours — and,
+// once it is spent, the live countdown to the moment the oldest level ages out
+// and the arena opens again.
+export default function ArenaDailyRuns({ levelsLeft = 5, limit = 5, resetAt, onExpire }) {
   const [left, setLeft] = useState(() => (resetAt ? secsLeft(resetAt) : 0));
   const fired = useRef(false);
   const expire = useRef(onExpire);
@@ -39,7 +40,7 @@ export default function ArenaDailyRuns({ lossesLeft = 3, limit = 3, resetAt, onE
     return () => clearInterval(id);
   }, [resetAt]);
 
-  const out = lossesLeft <= 0;
+  const out = levelsLeft <= 0;
 
   return (
     <div className="space-y-1.5">
@@ -52,10 +53,10 @@ export default function ArenaDailyRuns({ lossesLeft = 3, limit = 3, resetAt, onE
           <Swords size={15} className={out ? 'text-[#ff4d6d]' : 'text-[#10B981]'} />
           <div>
             <div className={`text-[11px] font-black uppercase tracking-[.1em] ${out ? 'text-[#ff4d6d]' : 'text-white/80'}`}>
-              {out ? 'No losses left today' : `${lossesLeft}/${limit} losses left today`}
+              {out ? 'All levels used today' : `${levelsLeft}/${limit} levels left today`}
             </div>
             <div className="mt-0.5 text-[9px] uppercase tracking-[.1em] text-white/30">
-              {out ? 'New fights unlock in' : 'Only defeats count'}
+              {out ? 'New fights unlock in' : 'Only levels beaten count'}
             </div>
           </div>
         </div>
@@ -69,7 +70,7 @@ export default function ArenaDailyRuns({ lossesLeft = 3, limit = 3, resetAt, onE
             {Array.from({ length: limit }).map((_, i) => (
               <span
                 key={i}
-                className={`h-2 w-2 rounded-full ${i < lossesLeft ? 'bg-[#10B981]' : 'bg-white/15'}`}
+                className={`h-2 w-2 rounded-full ${i < levelsLeft ? 'bg-[#10B981]' : 'bg-white/15'}`}
               />
             ))}
           </span>
@@ -80,7 +81,7 @@ export default function ArenaDailyRuns({ lossesLeft = 3, limit = 3, resetAt, onE
       <p className={`px-1 text-[9px] leading-relaxed ${out ? 'text-[#ff4d6d]/80' : 'text-white/30'}`}>
         {out
           ? 'Daily limit reached — the game resumes after 24 hours, the moment the timer above reaches zero.'
-          : 'Three losses per 24 hours: spend them all and the game resumes after 24 hours.'}
+          : 'Five levels per 24 hours: beat them all and the game resumes after 24 hours. Defeats never count.'}
       </p>
     </div>
   );

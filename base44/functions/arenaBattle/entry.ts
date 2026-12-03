@@ -3,7 +3,7 @@ import { ADDRESS_RE, proofIsValid } from '../../shared/walletProof.ts';
 import {
   BOSSES,
   BATTLE_SECONDS,
-  DAILY_LOSS_LIMIT,
+  DAILY_LEVEL_LIMIT,
   DEFEAT_PAYOUT_PERCENT,
   MIN_WIN_SECONDS,
   bossFor,
@@ -59,35 +59,43 @@ async function fighterRow(db: any, wallet: string, week: string) {
   return rows(found)[0] || null;
 }
 
-// Losses in the last 24 hours. Only a run that ended in defeat counts: wins,
-// cash outs and saved runs leave the allowance untouched. The limit is small, so
-// the newest few records are enough to know whether the wallet is spent — and
-// when the oldest of them frees the next slot again.
-async function lossesWindow(
+// Levels beaten in the last 24 hours. Only a cleared level counts: a defeat, a
+// timeout, a cash out or a run left saved costs nothing, so the daily allowance
+// is five levels — never five losses. The limit is small, so the newest few
+// records are enough to know whether the wallet is spent, and when the oldest of
+// those levels ages out and frees the next fight.
+async function dailyLevels(
   db: any,
   wallet: string
 ): Promise<{ used: number; resetAt: string | null }> {
-  const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+  const DAY = 24 * 60 * 60 * 1000;
+  const cutoff = Date.now() - DAY;
   const found = await db.BattleSession.filter(
-    { wallet_address: wallet, demo: false, status: 'lost' },
-    { sort: '-ended_at', limit: 50 }
+    { wallet_address: wallet, demo: false, status: { $in: ['between', 'won', 'lost'] } },
+    { sort: '-updated_date', limit: 50 }
   );
-  // Only a defeat inside the rolling window spends an allowance. The status is
-  // checked again here, so a session that is not a loss — a win, a cash out, a
-  // run saved between bosses, a demo, an abandoned fight — can never be counted
-  // against the player, whatever the query hands back.
   const recent = rows(found)
-    .filter((s: any) => s.status === 'lost' && s.demo !== true)
-    .map((s: any) => new Date(s.ended_at || s.created_at || s.created_date).getTime())
-    .filter((at: number) => Number.isFinite(at) && at >= cutoff)
-    .sort((a: number, b: number) => a - b);
-  return {
-    used: recent.length,
-    resetAt:
-      recent.length >= DAILY_LOSS_LIMIT
-        ? new Date(recent[0] + 24 * 60 * 60 * 1000).toISOString()
-        : null,
-  };
+    .filter((s: any) => s.demo !== true && (s.levels_beaten || 0) > 0)
+    .map((s: any) => ({
+      levels: s.levels_beaten || 0,
+      at: new Date(s.updated_date || s.ended_at || s.created_at || s.created_date).getTime(),
+    }))
+    .filter((r: any) => Number.isFinite(r.at) && r.at >= cutoff)
+    .sort((a: any, b: any) => a.at - b.at);
+  const used = recent.reduce((sum: number, r: any) => sum + r.levels, 0);
+  // The moment enough of the oldest levels age out to free the next fight.
+  let resetAt: string | null = null;
+  if (used >= DAILY_LEVEL_LIMIT) {
+    let remaining = used;
+    for (const r of recent) {
+      remaining -= r.levels;
+      if (remaining < DAILY_LEVEL_LIMIT) {
+        resetAt = new Date(r.at + DAY).toISOString();
+        break;
+      }
+    }
+  }
+  return { used, resetAt };
 }
 
 // A run left between two bosses waits for its player: it keeps its level and its
@@ -112,7 +120,7 @@ async function savedRun(db: any, wallet: string) {
     run_bank: session.run_bank || 0,
     levels_beaten: session.levels_beaten || 0,
     next_boss: publicBoss(next),
-    can_continue: level < BOSSES.length && !atCap,
+    can_continue: !atCap,
     at_cap: atCap,
     saved_at: session.updated_date || session.created_at || null,
   };
@@ -188,7 +196,8 @@ export default async function (req: Request): Promise<Response> {
           defeated: 0,
           boss: first,
           entry_amount: first.entry_xlm,
-          losses_left: DAILY_LOSS_LIMIT,
+          levels_limit: DAILY_LEVEL_LIMIT,
+          levels_left: DAILY_LEVEL_LIMIT,
           reset_at: null,
           saved_run: null,
         });
@@ -197,7 +206,7 @@ export default async function (req: Request): Promise<Response> {
       const defeated = fighter?.bosses_defeated || 0;
       const onDeck = publicBoss(bossFor(defeated));
       const [{ used, resetAt }, saved] = await Promise.all([
-        lossesWindow(db, wallet),
+        dailyLevels(db, wallet),
         savedRun(db, wallet),
       ]);
       return Response.json({
@@ -207,10 +216,16 @@ export default async function (req: Request): Promise<Response> {
         entry_amount: onDeck.entry_xlm,
         battles: fighter?.battles || 0,
         wins: fighter?.wins || 0,
-        losses_used: used,
-        losses_left: Math.max(0, DAILY_LOSS_LIMIT - used),
+        levels_limit: DAILY_LEVEL_LIMIT,
+        levels_used: used,
+        levels_left: Math.max(0, DAILY_LEVEL_LIMIT - used),
         reset_at: resetAt,
-        saved_run: saved,
+        // A run can be resumed only while the day still has levels left in it.
+        saved_run:
+          saved && {
+            ...saved,
+            can_continue: saved.can_continue && used < DAILY_LEVEL_LIMIT,
+          },
       });
     }
 
@@ -235,12 +250,12 @@ export default async function (req: Request): Promise<Response> {
         return Response.json({ error: 'Pick a token to fight with' }, { status: 400 });
       }
 
-      // Only defeats close the arena: a player who keeps winning may keep going.
-      const { used } = await lossesWindow(db, wallet);
-      if (used >= DAILY_LOSS_LIMIT) {
+      // Only levels beaten close the arena: five a day, defeats never count.
+      const { used } = await dailyLevels(db, wallet);
+      if (used >= DAILY_LEVEL_LIMIT) {
         return Response.json(
           {
-            error: `Daily loss limit reached — ${DAILY_LOSS_LIMIT} losses every 24 hours. Cash out any saved run or come back when the timer ends.`,
+            error: `Daily limit reached — ${DAILY_LEVEL_LIMIT} levels every 24 hours. Cash out any saved run or come back when the timer ends.`,
           },
           { status: 429 }
         );
@@ -319,8 +334,16 @@ export default async function (req: Request): Promise<Response> {
         return Response.json({ error: 'This run is not waiting on a decision' }, { status: 400 });
       }
       const beaten = session.boss_level || 1;
-      if (beaten >= BOSSES.length) {
-        return Response.json({ error: 'The ladder is cleared — cash out' }, { status: 400 });
+      // The ladder wraps: clearing the fifth level leads back to the first boss,
+      // so a run never dead-ends at the top.
+      const boss = bossFor(beaten);
+      // Five levels a day: the next one waits for the window to roll over.
+      const { used } = await dailyLevels(db, wallet);
+      if (used >= DAILY_LEVEL_LIMIT) {
+        return Response.json(
+          { error: `Daily limit reached — ${DAILY_LEVEL_LIMIT} levels every 24 hours. Cash out to bank this run.` },
+          { status: 429 }
+        );
       }
       // The bank holds the whole 1 XLM cap: the run ends here.
       if ((session.run_bank || 0) >= runBankCapTokens(session.price_xlm)) {
@@ -360,7 +383,7 @@ export default async function (req: Request): Promise<Response> {
         session: { ...session, ...nextFight, ...(updated || {}) },
         boss: view,
         attack_bonus: session.attack_bonus || 0,
-        can_continue: boss.level < BOSSES.length,
+        can_continue: true,
       });
     }
 
@@ -390,10 +413,7 @@ export default async function (req: Request): Promise<Response> {
       return Response.json({
         session,
         boss: onDeck ? publicBoss(onDeck, session.price_xlm) : null,
-        can_continue:
-          !!onDeck &&
-          (session.boss_level || 1) < BOSSES.length &&
-          (session.run_bank || 0) < runBankCapTokens(session.price_xlm),
+        can_continue: !!onDeck && (session.run_bank || 0) < runBankCapTokens(session.price_xlm),
       });
     }
 
@@ -471,11 +491,17 @@ export default async function (req: Request): Promise<Response> {
     }
 
     const beaten = session.boss_level || 1;
+    // A win spends one of the day's five levels; once they are gone the run can
+    // only be banked, so the panel offers the cash out instead of the ladder.
+    const { used } = won ? await dailyLevels(db, wallet) : { used: 0 };
+    const atDailyCap = won && used >= DAILY_LEVEL_LIMIT;
     return Response.json({
       session: { ...session, ...patch, ...(updated || {}) },
       boss: won ? publicBoss(bossFor(beaten), session.price_xlm) : null,
-      can_continue: won && !atCap && beaten < BOSSES.length,
+      can_continue: won && !atCap && !atDailyCap,
       at_cap: atCap,
+      at_daily_cap: atDailyCap,
+      levels_left: Math.max(0, DAILY_LEVEL_LIMIT - used),
     });
   } catch (error) {
     return Response.json({ error: error?.message || 'The arena hit a snag' }, { status: 500 });

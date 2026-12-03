@@ -34,7 +34,7 @@ export default function MemeArena() {
   const [tokens, setTokens] = useState([]);
   const [loadingTokens, setLoadingTokens] = useState(true);
   const [selectedKey, setSelectedKey] = useState(null);
-  const [status, setStatus] = useState({ boss: FALLBACK_BOSS, defeated: 0, entry_amount: ENTRY_XLM, losses_left: 3 });
+  const [status, setStatus] = useState({ boss: FALLBACK_BOSS, defeated: 0, entry_amount: ENTRY_XLM, levels_left: 5, levels_limit: 5 });
   const [board, setBoard] = useState({ fighters: [], tokens: [] });
 
   const [phase, setPhase] = useState('select');
@@ -102,8 +102,9 @@ export default function MemeArena() {
   const heldCount = tokens.filter((t) => t.balance > 0).length;
   // What the 0.001 XLM a fight is valued at comes to in the chosen fighter.
   const entryEquivalent = selected?.price > 0 ? tokensForXlm(ENTRY_XLM, selected.price) : 0;
-  const lossesLeft = status.losses_left ?? 3;
-  const outOfLosses = lossesLeft <= 0;
+  const levelsLeft = status.levels_left ?? 5;
+  const levelsLimit = status.levels_limit ?? 5;
+  const outOfLevels = levelsLeft <= 0;
   const saved = status.saved_run || null;
   const savedToken =
     tokens.find((t) => t.asset_code === saved?.token_code) ||
@@ -164,6 +165,7 @@ export default function MemeArena() {
                 nextBoss: data.boss,
                 canContinue: !!data.can_continue,
                 atCap: !!data.at_cap,
+                atDailyCap: !!data.at_daily_cap,
               }
             : r
         );
@@ -416,6 +418,7 @@ export default function MemeArena() {
           nextBoss={run.nextBoss}
           canContinue={!!run.canContinue}
           atCap={!!run.atCap}
+          dailyCap={!!run.atDailyCap || levelsLeft <= 0}
           cashing={cashing}
           onCashOut={cashOut}
           onContinue={nextLevel}
@@ -455,7 +458,12 @@ export default function MemeArena() {
           <Swords className="absolute -right-3 -bottom-3 text-[#10B981]/10" size={104} />
         </div>
 
-        <ArenaDailyRuns lossesLeft={lossesLeft} resetAt={status.reset_at} onExpire={refreshStatus} />
+        <ArenaDailyRuns
+          levelsLeft={levelsLeft}
+          limit={levelsLimit}
+          resetAt={status.reset_at}
+          onExpire={refreshStatus}
+        />
 
         <ArenaSavedRun
           saved={saved}
@@ -498,14 +506,14 @@ export default function MemeArena() {
         <div className="space-y-2">
           <button
             onClick={() => start(false)}
-            disabled={!selected || starting || outOfLosses}
+            disabled={!selected || starting || outOfLevels}
             className="flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-[#10B981] text-[13px] font-black uppercase tracking-[.08em] text-[#04100b] shadow-[0_0_24px_rgba(16,185,129,.35)] transition active:scale-[0.99] disabled:opacity-50"
           >
             {starting ? <Loader2 size={18} className="animate-spin" /> : <Swords size={18} />}
             {starting
               ? stage || 'Preparing fight…'
-              : outOfLosses
-                ? 'Daily loss limit reached'
+              : outOfLevels
+                ? 'All 5 levels used today'
                 : `Fight · Level ${status.boss?.level || 1}`}
           </button>
           <button
@@ -516,12 +524,12 @@ export default function MemeArena() {
             <Play size={15} /> Free demo
           </button>
           <p className="text-center text-[10px] text-white/35">
-            {outOfLosses
-              ? 'New fights unlock as your oldest loss ages out — the timer above counts it down. A saved run can still be cashed out.'
-              : 'Only defeats use a daily loss — wins, cash outs and saved runs are free.'}
+            {outOfLevels
+              ? 'New fights unlock as your oldest level ages out — the timer above counts it down. A saved run can still be cashed out.'
+              : 'Only levels beaten use the daily allowance — defeats, timeouts and saved runs are free.'}
           </p>
           <p className="text-center text-[10px] text-white/25">
-            Entry is free — only a defeat or timeout uses one of your three daily losses.
+            Entry is free — five levels per 24 hours, and a defeat never takes tokens from you.
           </p>
         </div>
 

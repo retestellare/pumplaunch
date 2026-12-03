@@ -32,10 +32,9 @@ export const BOSSES: Boss[] = [
 
 export const ENTRY_AMOUNT = ENTRY_XLM;
 export const BATTLE_SECONDS = 60;
-// Three losses per wallet per rolling 24 hours. Only a defeat counts — a win, a
-// cash out, or a run left saved between bosses costs nothing, so a player on a
-// good streak keeps fighting.
-export const DAILY_LOSS_LIMIT = 3;
+// Five levels per wallet per rolling 24 hours. Only a level actually beaten
+// counts: a defeat, a timeout, a cash out or a run left saved costs nothing.
+export const DAILY_LEVEL_LIMIT = 5;
 // A run that ends in defeat still pays half the bank it built.
 export const DEFEAT_PAYOUT_PERCENT = 50;
 // A run's bank is capped at 1 XLM whatever the fighter's token is worth. At the

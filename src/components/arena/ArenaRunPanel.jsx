@@ -11,6 +11,7 @@ export default function ArenaRunPanel({
   nextBoss,
   canContinue,
   atCap,
+  dailyCap,
   cashing,
   onCashOut,
   onContinue,
@@ -64,9 +65,9 @@ export default function ArenaRunPanel({
 
           <button
             onClick={onContinue}
-            disabled={!canContinue || cashing || atCap}
+            disabled={!canContinue || cashing || atCap || dailyCap}
             className={`flex h-12 w-full items-center justify-center gap-2 rounded-xl border text-[11px] font-black uppercase tracking-[.08em] transition active:scale-[0.99] disabled:opacity-50 ${
-              atCap
+              atCap || dailyCap
                 ? 'border-[#f59e0b]/40 bg-[#f59e0b]/[0.08] text-[#f59e0b]'
                 : 'border-[#1B2620] bg-[#0E1411] text-white/75'
             }`}
@@ -75,13 +76,17 @@ export default function ArenaRunPanel({
               <>
                 <Lock size={14} /> 1 XLM cap reached
               </>
+            ) : dailyCap ? (
+              <>
+                <Lock size={14} /> 5 levels done today
+              </>
             ) : canContinue ? (
               <>
-                <ChevronRight size={16} /> Continue · {nextBoss.name}
+                <ChevronRight size={16} /> Continue · {nextBoss?.name}
               </>
             ) : (
               <>
-                <Lock size={14} /> Ladder cleared
+                <Lock size={14} /> Cash out to keep going
               </>
             )}
           </button>
@@ -95,10 +100,12 @@ export default function ArenaRunPanel({
           </button>
         </div>
 
-        <p className={`mt-3 text-[10px] leading-relaxed ${atCap ? 'text-[#f59e0b]/80' : 'text-white/30'}`}>
+        <p className={`mt-3 text-[10px] leading-relaxed ${atCap || dailyCap ? 'text-[#f59e0b]/80' : 'text-white/30'}`}>
           {atCap
             ? 'Your run bank has hit the 1 XLM cap — cash out to bank it, then start a new run from level 1.'
-            : 'Cash out keeps 100% of the bank. Lose the next fight and you keep 50%. A run bank stops growing at 1 XLM: once it is full, cash out and start again.'}
+            : dailyCap
+              ? 'All 5 levels for today are beaten — cash out to bank the run. The game resumes after 24 hours.'
+              : 'Cash out keeps 100% of the bank. Lose the next fight and you keep 50%. A run bank stops growing at 1 XLM: once it is full, cash out and start again.'}
         </p>
       </div>
     </div>

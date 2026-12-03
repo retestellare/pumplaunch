@@ -32,13 +32,19 @@ export default function ArenaSavedRun({ saved, token, busy, onResume, onCashOut 
           {saved.levels_beaten} beaten · next up
         </span>
         <span className="text-[11px] font-black text-white/80">
-          {saved.next_boss ? `${saved.next_boss.name} · Lv ${saved.next_boss.level}` : 'Ladder cleared'}
+          {saved.next_boss ? `${saved.next_boss.name} · Lv ${saved.next_boss.level}` : 'Next level'}
         </span>
       </div>
 
       {saved.at_cap && (
         <p className="mt-2 rounded-lg border border-[#f59e0b]/40 bg-[#f59e0b]/[0.08] px-2.5 py-1.5 text-center text-[9px] font-bold leading-relaxed text-[#f59e0b]">
           Run bank at the 1 XLM cap — cash out, then start a new run.
+        </p>
+      )}
+
+      {!saved.at_cap && !saved.can_continue && (
+        <p className="mt-2 rounded-lg border border-[#f59e0b]/40 bg-[#f59e0b]/[0.08] px-2.5 py-1.5 text-center text-[9px] font-bold leading-relaxed text-[#f59e0b]">
+          All 5 levels for today are beaten — cash out now, the game resumes after 24 hours.
         </p>
       )}
 
@@ -60,7 +66,7 @@ export default function ArenaSavedRun({ saved, token, busy, onResume, onCashOut 
       </div>
 
       <p className="mt-2 text-center text-[9px] text-white/30">
-        Saved at level {saved.boss_level} — resuming costs no daily loss.
+        Saved at level {saved.boss_level} — resuming costs no daily level.
       </p>
     </div>
   );
