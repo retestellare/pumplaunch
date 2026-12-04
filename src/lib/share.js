@@ -1,6 +1,7 @@
 // Sharing through the Web Share API: phones get their own native share sheet,
 // and anywhere it isn't available the app opens its own share picker.
 import { openShareSheet } from '@/lib/shareSheet';
+import { HOME_DOMAIN } from '@/lib/stellar';
 
 export const APP_NAME = 'Stellar Pump';
 
@@ -8,9 +9,10 @@ export function canWebShare() {
   return typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 }
 
+// Shared links always carry the app's public domain, never the address the
+// page happens to be served from.
 export function absoluteUrl(path) {
-  const origin = typeof window !== 'undefined' && window.location ? window.location.origin : '';
-  return `${origin}${path}`;
+  return `https://${HOME_DOMAIN}${path}`;
 }
 
 export function tokenShareUrl(token) {

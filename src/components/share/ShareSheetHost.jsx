@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Copy, Send, Share2, Twitter, X } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
+import { Switch } from '@/components/ui/switch';
+import { Image } from '@/components/ui/image';
 import { copyShare, nativeShare, telegramShareUrl, xShareUrl } from '@/lib/share';
 import { SHARE_EVENT } from '@/lib/shareSheet';
 
@@ -9,26 +11,48 @@ const TILE =
 
 // The share picker every share button in the app falls back to when the device
 // has no share sheet of its own: post to X or Telegram, copy the link, or hand
-// the message to the device again.
+// the message to the device again. When the share carries artwork, the picture
+// is shown and can be left out before it goes.
 export default function ShareSheetHost() {
   const { toast } = useToast();
   const [payload, setPayload] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [withImage, setWithImage] = useState(true);
 
   useEffect(() => {
-    const open = (event) => setPayload(event.detail || null);
+    const open = (event) => {
+      setPayload(event.detail || null);
+      setWithImage(true);
+    };
     window.addEventListener(SHARE_EVENT, open);
     return () => window.removeEventListener(SHARE_EVENT, open);
   }, []);
 
+  const imageFile = payload?.imageFile || null;
+  const [preview, setPreview] = useState(null);
+  useEffect(() => {
+    if (!imageFile) {
+      setPreview(null);
+      return;
+    }
+    const url = URL.createObjectURL(imageFile);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [imageFile]);
+
   if (!payload) return null;
 
-  const { title, text, url, imageFile } = payload;
+  const { title, text, url } = payload;
   const close = () => setPayload(null);
 
   const handOff = async () => {
     setBusy(true);
-    const outcome = await nativeShare({ title, text, url, imageFile });
+    const outcome = await nativeShare({
+      title,
+      text,
+      url,
+      imageFile: withImage ? imageFile : null,
+    });
     setBusy(false);
     if (outcome === 'failed')
       toast({ title: 'No device share sheet', description: 'Use X, Telegram or Copy above.' });
@@ -54,6 +78,21 @@ export default function ShareSheetHost() {
           {text}
         </p>
         <p className="mt-1.5 truncate text-[11px] text-[#00F59B]/70">{url}</p>
+
+        {preview && (
+          <div className="mt-3 flex items-center gap-3 rounded-[12px] border border-[#16211E] bg-black/30 p-2.5">
+            <div className="h-12 w-20 shrink-0 overflow-hidden rounded-md ring-1 ring-white/10">
+              <Image src={preview} alt="Share image" fittingType="fill" className="h-full w-full" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-black uppercase tracking-[.1em] text-[#F2F7F4]/70">Include image</p>
+              <p className="text-[10px] leading-snug text-[#F2F7F4]/40">
+                {withImage ? 'This picture goes with the post.' : 'The post goes without the picture.'}
+              </p>
+            </div>
+            <Switch checked={withImage} onCheckedChange={setWithImage} />
+          </div>
+        )}
 
         <div className="mt-3 grid grid-cols-4 gap-2">
           <a href={xShareUrl({ text, url })} target="_blank" rel="noreferrer" className={TILE}>

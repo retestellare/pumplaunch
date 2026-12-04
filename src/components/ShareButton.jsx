@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Share2 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { sharePayload } from '@/lib/share';
+import { openShareSheet } from '@/lib/shareSheet';
 
 const VARIANTS = {
   solid: 'bg-[#00ff88] text-black font-bold',
@@ -12,6 +13,9 @@ export default function ShareButton({
   payload,
   imageFile,
   prepare,
+  // Some shares are about their picture: those open the app's own picker, where
+  // the image is shown and can be included or left out before sending.
+  preferSheet = false,
   label = 'Share',
   variant = 'solid',
   className = '',
@@ -24,7 +28,8 @@ export default function ShareButton({
     // `prepare` builds the artwork for this share only, so a card is never
     // rendered for a button nobody pressed.
     const file = prepare ? await prepare() : imageFile;
-    await sharePayload({ ...payload, imageFile: file, toast });
+    if (preferSheet) openShareSheet({ ...payload, imageFile: file });
+    else await sharePayload({ ...payload, imageFile: file, toast });
     setBusy(false);
   };
 

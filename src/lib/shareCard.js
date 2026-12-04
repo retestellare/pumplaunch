@@ -17,12 +17,9 @@ import {
   roundRect,
   wrapText,
 } from '@/lib/canvasKit';
+import { HOME_DOMAIN } from '@/lib/stellar';
 
 const MUTED = 'rgba(242,247,244,0.45)';
-
-function host() {
-  return typeof window !== 'undefined' && window.location ? window.location.host : 'pumplaunch.app';
-}
 
 function shortWallet(address) {
   if (!address) return 'your wallet';
@@ -215,7 +212,7 @@ async function renderPostCard(post, { author, handle } = {}) {
   const canvas = ctx.canvas;
   const symbol = String(post?.token_symbol || '').toUpperCase();
   drawBackdrop(ctx, hashString(`${post?.id || ''}|${post?.content || ''}|${author || ''}`));
-  drawLockup(ctx, host());
+  drawLockup(ctx, HOME_DOMAIN);
 
   const bitmap = post?.image_url ? await loadBitmap(post.image_url) : null;
   const size = 196;

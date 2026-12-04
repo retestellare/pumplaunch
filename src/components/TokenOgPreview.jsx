@@ -1,6 +1,6 @@
 import { Image } from '@/components/ui/image';
 import ShareButton from '@/components/ShareButton';
-import { tokenShare } from '@/lib/share';
+import { imageFileFromUrl, tokenShare } from '@/lib/share';
 
 export default function TokenOgPreview({ token, url, imageFile, price, change24h }) {
   return (
@@ -20,6 +20,14 @@ export default function TokenOgPreview({ token, url, imageFile, price, change24h
       <ShareButton
         payload={tokenShare({ token, price, change24h })}
         imageFile={imageFile}
+        // The card itself is the picture people want to post, so it is fetched
+        // on demand when this session only has its address.
+        prepare={
+          imageFile
+            ? undefined
+            : () => imageFileFromUrl(url, `${(token.symbol || 'token').toLowerCase()}-preview.png`)
+        }
+        preferSheet
         label={`Share $${token.symbol}`}
       />
     </div>

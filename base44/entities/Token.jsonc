@@ -26,6 +26,10 @@
     "og_image_url": {
       "type": "string"
     },
+    "og_card_version": {
+      "type": "number",
+      "default": 0
+    },
     "creator": {
       "type": "string"
     },

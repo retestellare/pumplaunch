@@ -4,6 +4,11 @@
 // The PNG is uploaded once to public storage and remembered on the token.
 import { base44 } from '@/api/base44Client';
 import { FONT, H, PAD, W, hashString, loadBitmap, mulberry32, roundRect, wrapText } from '@/lib/canvasKit';
+import { HOME_DOMAIN } from '@/lib/stellar';
+
+// Bumped whenever the artwork changes, so a card already stored on a token is
+// redrawn with the current design the next time that token is opened.
+export const CARD_VERSION = 2;
 
 const cache = new Map(); // token id -> { url, file, blob }
 const inflight = new Map(); // token id -> promise
@@ -98,14 +103,13 @@ function drawCard(ctx, token, stats, bitmap, seed) {
   ctx.fillStyle = '#00ff88';
   ctx.fillText('STELLAR PUMP', PAD, 88);
 
-  const domain = typeof window !== 'undefined' && window.location ? window.location.host : '';
-  if (domain) {
-    ctx.textAlign = 'right';
-    ctx.font = `500 24px ${FONT}`;
-    ctx.fillStyle = 'rgba(255,255,255,0.45)';
-    ctx.fillText(domain, W - PAD, 86);
-    ctx.textAlign = 'left';
-  }
+  // The app's own domain, never the address the page happens to be served
+  // from: a preview build's host has no business on shared artwork.
+  ctx.textAlign = 'right';
+  ctx.font = `500 24px ${FONT}`;
+  ctx.fillStyle = 'rgba(255,255,255,0.45)';
+  ctx.fillText(HOME_DOMAIN, W - PAD, 86);
+  ctx.textAlign = 'left';
 
   const logoSize = 168;
   drawLogo(ctx, PAD, 150, logoSize, bitmap, symbol, hue, second);
@@ -207,7 +211,11 @@ export async function generateOgCard(token, stats = {}) {
     type: 'image/png',
   });
   const { file_url } = await base44.integrations.Core.UploadPublicFile({ file });
-  await base44.entities.Token.update(token.id, { og_image_url: file_url });
+  // Recorded through the server, so a card is saved even when the visitor
+  // looking at the token is not the one who launched it.
+  await base44.functions
+    .invoke('tokenOgCard', { token_id: token.id, file_url })
+    .catch(() => {});
   const entry = { url: file_url, file, blob };
   cache.set(token.id, entry);
   return entry;
@@ -217,7 +225,7 @@ export async function generateOgCard(token, stats = {}) {
 export async function ensureOgCard(token, stats = {}) {
   if (!token?.id || typeof document === 'undefined') return null;
   if (cache.has(token.id)) return cache.get(token.id);
-  if (token.og_image_url) {
+  if (token.og_image_url && (token.og_card_version || 0) === CARD_VERSION) {
     const file = await fileFromUrl(token.og_image_url, token.symbol);
     const entry = { url: token.og_image_url, file, blob: null };
     cache.set(token.id, entry);
