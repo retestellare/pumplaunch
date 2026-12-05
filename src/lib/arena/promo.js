@@ -79,7 +79,9 @@ export const ARENA_PROMOS = [
 // The shared link answers link previews with the card itself (a crawler reads
 // the picture from this address) and forwards everyone else to the arena.
 export function arenaShareUrl(cardId) {
-  return `https://${HOME_DOMAIN}/functions/arenaShare?card=${encodeURIComponent(cardId)}`;
+  // The version rides along, so new artwork gets a fresh address instead of a
+  // preview the networks already cached.
+  return `https://${HOME_DOMAIN}/functions/arenaShare?card=${encodeURIComponent(cardId)}&v=${ARENA_CARD_VERSION}`;
 }
 
 // The post itself: the card's caption, capped at the 20 characters it was

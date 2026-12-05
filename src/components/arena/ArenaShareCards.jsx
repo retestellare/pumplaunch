@@ -72,14 +72,20 @@ export default function ArenaShareCards() {
                 </span>
               </div>
 
-              <ShareButton
-                payload={arenaPromoShare(promo)}
-                prepare={() => card?.file || null}
-                preferSheet
-                label="Share card"
-                variant="ghost"
-                className="!py-2.5 !text-[11px] uppercase tracking-[.06em]"
-              />
+              {/* Only once the picture is stored: sharing before that would
+                  unfurl the app's plain logo instead of the card. */}
+              {card ? (
+                <ShareButton
+                  payload={arenaPromoShare(promo)}
+                  prepare={() => card.file || null}
+                  preferSheet
+                  label="Share card"
+                  variant="ghost"
+                  className="!py-2.5 !text-[11px] uppercase tracking-[.06em]"
+                />
+              ) : (
+                <div className="h-9 animate-pulse rounded-lg bg-white/5" />
+              )}
             </div>
           );
         })}
