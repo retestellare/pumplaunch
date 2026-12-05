@@ -1,30 +1,37 @@
 import { useEffect, useState } from 'react';
 import { Megaphone } from 'lucide-react';
+import { base44 } from '@/api/base44Client';
 import { Image } from '@/components/ui/image';
 import ShareButton from '@/components/ShareButton';
-import { ARENA_PROMOS, arenaPromoShare, renderArenaPromoFile } from '@/lib/arena/promo';
+import { ARENA_PROMOS, arenaPromoShare, loadArenaCard } from '@/lib/arena/promo';
 
 // Promo cards for the arena: each one is a finished picture with a caption
-// short enough to post as-is, so a player can advertise the game in one tap.
+// short enough to post as-is, and a link that shows that same picture as its
+// preview on X, Telegram and the rest.
 export default function ArenaShareCards() {
   const [cards, setCards] = useState({});
 
   useEffect(() => {
     let alive = true;
-    const urls = [];
+    const blobs = [];
     (async () => {
+      // Cards already stored by the server are reused; only a missing one is
+      // uploaded.
+      const stored = await base44.functions
+        .invoke('arenaShare', { action: 'status' })
+        .then((res) => res.data?.cards || {})
+        .catch(() => ({}));
+
       for (const promo of ARENA_PROMOS) {
-        const file = await renderArenaPromoFile(promo);
+        const card = await loadArenaCard(promo, stored[promo.id]);
         if (!alive) return;
-        if (!file) continue;
-        const url = URL.createObjectURL(file);
-        urls.push(url);
-        setCards((prev) => ({ ...prev, [promo.id]: { url, file } }));
+        if (card.preview.startsWith('blob:')) blobs.push(card.preview);
+        setCards((prev) => ({ ...prev, [promo.id]: card }));
       }
     })();
     return () => {
       alive = false;
-      urls.forEach((url) => URL.revokeObjectURL(url));
+      blobs.forEach((url) => URL.revokeObjectURL(url));
     };
   }, []);
 
@@ -46,9 +53,9 @@ export default function ArenaShareCards() {
               className="w-[250px] shrink-0 snap-start rounded-2xl border border-[#1B2620] bg-[#0E1411] p-2.5"
             >
               <div className="overflow-hidden rounded-xl border border-white/5 bg-black/40">
-                {card ? (
+                {card?.preview ? (
                   <Image
-                    src={card.url}
+                    src={card.preview}
                     alt={promo.post}
                     fittingType="fill"
                     className="aspect-[1200/630] w-full"
@@ -67,7 +74,7 @@ export default function ArenaShareCards() {
 
               <ShareButton
                 payload={arenaPromoShare(promo)}
-                prepare={() => card?.file || renderArenaPromoFile(promo)}
+                prepare={() => card?.file || null}
                 preferSheet
                 label="Share card"
                 variant="ghost"
@@ -79,7 +86,7 @@ export default function ArenaShareCards() {
       </div>
 
       <p className="mt-1.5 text-[10px] text-white/30">
-        Pick a card — the picture and its caption post together.
+        The card posts as its own link preview and opens the arena.
       </p>
     </section>
   );

@@ -17,9 +17,14 @@ import {
   wrapText,
 } from '@/lib/canvasKit';
 import { HOME_DOMAIN } from '@/lib/stellar';
-import { absoluteUrl } from '@/lib/share';
+import { base44 } from '@/api/base44Client';
 
 const MUTED = 'rgba(242,247,244,0.45)';
+
+// Bumped whenever the artwork changes, so an old picture stored for a card is
+// replaced by the current design. Must match CARD_VERSION in the arenaShare
+// function, which owns the stored copy.
+export const ARENA_CARD_VERSION = 1;
 
 export const ARENA_PROMOS = [
   {
@@ -444,12 +449,66 @@ export async function renderArenaPromoFile(promo) {
   }
 }
 
+// The shared link answers link previews with the card itself (a crawler reads
+// the picture from this address) and forwards everyone else to the arena.
+export function arenaShareUrl(cardId) {
+  return `https://${HOME_DOMAIN}/functions/arenaShare?card=${encodeURIComponent(cardId)}`;
+}
+
 // The post itself: the card's caption, capped at the 20 characters it was
 // written to fit, plus the arena's address.
 export function arenaPromoShare(promo) {
   return {
     title: `${promo.post} — Meme Arena`,
     text: promo.post.slice(0, 20),
-    url: absoluteUrl('/arena'),
+    url: arenaShareUrl(promo.id),
   };
+}
+
+// A preview picture has to outlive the browser that drew it: the crawler
+// fetches it long after, so the card is uploaded to public storage once and
+// remembered by the server.
+async function registerArenaCard(promo, file) {
+  try {
+    const { file_url } = await base44.integrations.Core.UploadPublicFile({ file });
+    const res = await base44.functions.invoke('arenaShare', {
+      action: 'save',
+      card_id: promo.id,
+      file_url,
+      version: ARENA_CARD_VERSION,
+    });
+    return res.data?.image_url || file_url;
+  } catch {
+    return '';
+  }
+}
+
+// One card ready to show and to share: the picture for the preview and the
+// public address its link points at. A card already drawn for this design is
+// kept for the session, so revisiting the arena costs no drawing or upload.
+const cardCache = new Map();
+const cardInflight = new Map();
+
+export async function loadArenaCard(promo, storedUrl) {
+  const key = `${ARENA_CARD_VERSION}:${promo.id}`;
+  const cached = cardCache.get(key);
+  if (cached) return cached;
+  if (cardInflight.has(key)) return cardInflight.get(key);
+
+  const task = (async () => {
+    const file = await renderArenaPromoFile(promo).catch(() => null);
+    const imageUrl = storedUrl || (file ? await registerArenaCard(promo, file) : '');
+    const card = {
+      preview: imageUrl || (file ? URL.createObjectURL(file) : ''),
+      image_url: imageUrl,
+      file,
+    };
+    // Only a card with a public address can be reused: a local preview URL
+    // dies with the page that made it.
+    if (imageUrl) cardCache.set(key, card);
+    return card;
+  })().finally(() => cardInflight.delete(key));
+
+  cardInflight.set(key, task);
+  return task;
 }

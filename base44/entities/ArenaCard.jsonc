@@ -1,0 +1,38 @@
+{
+  "name": "ArenaCard",
+  "type": "object",
+  "properties": {
+    "card_id": {
+      "type": "string"
+    },
+    "image_url": {
+      "type": "string"
+    },
+    "version": {
+      "type": "number",
+      "default": 0
+    }
+  },
+  "required": [
+    "card_id",
+    "image_url"
+  ],
+  "rls": {
+    "read": null,
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

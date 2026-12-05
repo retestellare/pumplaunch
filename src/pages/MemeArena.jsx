@@ -459,8 +459,6 @@ export default function MemeArena() {
           <Swords className="absolute -right-3 -bottom-3 text-[#10B981]/10" size={104} />
         </div>
 
-        <ArenaShareCards />
-
         <ArenaDailyRuns
           levelsLeft={levelsLeft}
           limit={levelsLimit}
@@ -537,6 +535,8 @@ export default function MemeArena() {
         </div>
 
         <ArenaLeaderboard fighters={board.fighters} tokens={board.tokens} walletAddress={wallet?.address} />
+
+        <ArenaShareCards />
 
         <p className="flex items-start gap-1.5 pb-2 text-[10px] leading-relaxed text-white/30">
           <Info size={12} className="mt-0.5 shrink-0" />
