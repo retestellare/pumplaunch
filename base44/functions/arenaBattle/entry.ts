@@ -54,6 +54,21 @@ async function listedToken(db: any, code: string, id: string) {
   return token;
 }
 
+// The rate a run's next purse is valued at, and the issuer it is paid in. A run
+// saved before the session carried its own price or issuer falls back to the
+// listing it was opened on, so an older saved bank can still be pushed on.
+async function sessionRate(
+  db: any,
+  session: any
+): Promise<{ price: number | null; issuer: string }> {
+  const token = await listedToken(db, session.token_code, session.token_id || '');
+  const issuer = String(session.token_issuer || token?.issuer || '');
+  if (session.price_xlm > 0) return { price: session.price_xlm, issuer };
+  const live = issuer ? await tokenPriceXlm(session.token_code, issuer) : null;
+  const listed = Number(token?.price);
+  return { price: live || (listed > 0 ? listed : null), issuer };
+}
+
 async function fighterRow(db: any, wallet: string, week: string) {
   const found = await db.ArenaLeaderboard.filter({ kind: 'fighter', week_key: week, wallet_address: wallet });
   return rows(found)[0] || null;
@@ -354,10 +369,7 @@ export default async function (req: Request): Promise<Response> {
       }
       // A run opened before this pricing keeps its own level and bank; only the
       // purses it has not won yet are valued the new way.
-      const price =
-        session.price_xlm > 0
-          ? session.price_xlm
-          : await tokenPriceXlm(session.token_code, session.token_issuer);
+      const { price, issuer } = await sessionRate(db, session);
       if (!price) {
         return Response.json(
           { error: 'This token has no XLM price right now, so the next purse cannot be valued. Cash out instead.' },
@@ -374,6 +386,7 @@ export default async function (req: Request): Promise<Response> {
         prize_amount: view.prize,
         entry_amount: view.entry,
         price_xlm: price,
+        token_issuer: issuer,
         player_hp: 100,
         elapsed_seconds: 0,
         damage_dealt: 0,

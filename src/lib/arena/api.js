@@ -6,10 +6,16 @@ import { ENTRY_XLM, FALLBACK_BOSS } from './bosses';
 // requires before it records a battle, and one place that turns a failed call
 // into a message the player can read.
 async function call(name, payload) {
-  const res = await base44.functions.invoke(name, payload);
-  const data = res?.data || {};
-  if (data.error) throw new Error(data.error);
-  return data;
+  try {
+    const res = await base44.functions.invoke(name, payload);
+    const data = res?.data || {};
+    if (data.error) throw new Error(data.error);
+    return data;
+  } catch (e) {
+    // The server's own sentence reads better than a bare status code.
+    const server = e?.response?.data?.error;
+    throw new Error(server || e?.message || 'The arena did not answer — try again.');
+  }
 }
 
 export async function arenaStatus(wallet) {
