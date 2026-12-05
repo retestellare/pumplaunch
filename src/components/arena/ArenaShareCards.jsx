@@ -1,0 +1,86 @@
+import { useEffect, useState } from 'react';
+import { Megaphone } from 'lucide-react';
+import { Image } from '@/components/ui/image';
+import ShareButton from '@/components/ShareButton';
+import { ARENA_PROMOS, arenaPromoShare, renderArenaPromoFile } from '@/lib/arena/promo';
+
+// Promo cards for the arena: each one is a finished picture with a caption
+// short enough to post as-is, so a player can advertise the game in one tap.
+export default function ArenaShareCards() {
+  const [cards, setCards] = useState({});
+
+  useEffect(() => {
+    let alive = true;
+    const urls = [];
+    (async () => {
+      for (const promo of ARENA_PROMOS) {
+        const file = await renderArenaPromoFile(promo);
+        if (!alive) return;
+        if (!file) continue;
+        const url = URL.createObjectURL(file);
+        urls.push(url);
+        setCards((prev) => ({ ...prev, [promo.id]: { url, file } }));
+      }
+    })();
+    return () => {
+      alive = false;
+      urls.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, []);
+
+  return (
+    <section>
+      <div className="mb-2 flex items-center justify-between">
+        <h3 className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-[.18em] text-white/50">
+          <Megaphone size={13} className="text-[#10B981]" /> Promote the arena
+        </h3>
+        <span className="text-[10px] text-white/30">{ARENA_PROMOS.length} cards</span>
+      </div>
+
+      <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {ARENA_PROMOS.map((promo) => {
+          const card = cards[promo.id];
+          return (
+            <div
+              key={promo.id}
+              className="w-[250px] shrink-0 snap-start rounded-2xl border border-[#1B2620] bg-[#0E1411] p-2.5"
+            >
+              <div className="overflow-hidden rounded-xl border border-white/5 bg-black/40">
+                {card ? (
+                  <Image
+                    src={card.url}
+                    alt={promo.post}
+                    fittingType="fill"
+                    className="aspect-[1200/630] w-full"
+                  />
+                ) : (
+                  <div className="aspect-[1200/630] w-full animate-pulse bg-white/5" />
+                )}
+              </div>
+
+              <div className="mt-2 flex items-baseline justify-between gap-2">
+                <p className="truncate text-[12px] font-black text-white/85">{promo.post}</p>
+                <span className="shrink-0 text-[9px] font-bold tabular-nums text-white/25">
+                  {promo.post.length}/20
+                </span>
+              </div>
+
+              <ShareButton
+                payload={arenaPromoShare(promo)}
+                prepare={() => card?.file || renderArenaPromoFile(promo)}
+                preferSheet
+                label="Share card"
+                variant="ghost"
+                className="!py-2.5 !text-[11px] uppercase tracking-[.06em]"
+              />
+            </div>
+          );
+        })}
+      </div>
+
+      <p className="mt-1.5 text-[10px] text-white/30">
+        Pick a card — the picture and its caption post together.
+      </p>
+    </section>
+  );
+}

@@ -9,6 +9,7 @@ import ArenaBattle from '@/components/arena/ArenaBattle';
 import ArenaRunPanel from '@/components/arena/ArenaRunPanel';
 import ArenaDailyRuns from '@/components/arena/ArenaDailyRuns';
 import ArenaSavedRun from '@/components/arena/ArenaSavedRun';
+import ArenaShareCards from '@/components/arena/ArenaShareCards';
 import ArenaResult from '@/components/arena/ArenaResult';
 import ArenaLeaderboard from '@/components/arena/ArenaLeaderboard';
 import { useWallet } from '@/lib/wallet';
@@ -457,6 +458,8 @@ export default function MemeArena() {
           </p>
           <Swords className="absolute -right-3 -bottom-3 text-[#10B981]/10" size={104} />
         </div>
+
+        <ArenaShareCards />
 
         <ArenaDailyRuns
           levelsLeft={levelsLeft}
