@@ -3,12 +3,16 @@ import { Megaphone } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { Image } from '@/components/ui/image';
 import ShareButton from '@/components/ShareButton';
-import { ARENA_PROMOS, arenaPromoShare, loadArenaCard } from '@/lib/arena/promo';
+import { useWallet } from '@/lib/wallet';
+import { isAdminWallet } from '@/lib/admin';
+import { getProof } from '@/lib/walletProof';
+import { ARENA_PROMOS, arenaPromoShare, loadArenaCard, registerArenaCard } from '@/lib/arena/promo';
 
 // Promo cards for the arena: each one is a finished picture with a caption
 // short enough to post as-is, and a link that shows that same picture as its
 // preview on X, Telegram and the rest.
 export default function ArenaShareCards() {
+  const { wallet } = useWallet();
   const [cards, setCards] = useState({});
 
   useEffect(() => {
@@ -16,7 +20,7 @@ export default function ArenaShareCards() {
     const blobs = [];
     (async () => {
       // Cards already stored by the server are reused; only a missing one is
-      // uploaded.
+      // drawn here.
       const stored = await base44.functions
         .invoke('arenaShare', { action: 'status' })
         .then((res) => res.data?.cards || {})
@@ -34,6 +38,22 @@ export default function ArenaShareCards() {
       blobs.forEach((url) => URL.revokeObjectURL(url));
     };
   }, []);
+
+  // The card art is the app's own: recording it on the server is the owner's
+  // signature, asked for at the moment they share and only once a week.
+  const ensureStored = async (promo, card) => {
+    if (!card || card.image_url || !card.file || !isAdminWallet(wallet?.address)) return card;
+    try {
+      const proof = await getProof(wallet.address, 'arena-share');
+      const imageUrl = await registerArenaCard(promo, card.file, { wallet: wallet.address, proof });
+      if (!imageUrl) return card;
+      const stored = { ...card, image_url: imageUrl, preview: imageUrl };
+      setCards((prev) => ({ ...prev, [promo.id]: stored }));
+      return stored;
+    } catch {
+      return card;
+    }
+  };
 
   return (
     <section>
@@ -72,12 +92,13 @@ export default function ArenaShareCards() {
                 </span>
               </div>
 
-              {/* Only once the picture is stored: sharing before that would
-                  unfurl the app's plain logo instead of the card. */}
               {card ? (
                 <ShareButton
                   payload={arenaPromoShare(promo)}
-                  prepare={() => card.file || null}
+                  prepare={async () => {
+                    const ready = await ensureStored(promo, card);
+                    return ready.file || null;
+                  }}
                   preferSheet
                   label="Share card"
                   variant="ghost"

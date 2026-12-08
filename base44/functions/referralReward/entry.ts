@@ -24,9 +24,13 @@ const MAX_CREDITS = 100;
 // is the shape of a drain on the payout pool.
 const MAX_INVITES_PER_REFERRER = 20;
 // A per-referrer cap is only as strong as the referrer list, which a caller can
-// rotate through wallets it made itself. This ceiling is app-wide: whatever
-// identity a caller invents, no more than this leaves the payout pool per day.
-const MAX_INVITER_CREDITS_PER_DAY = 12;
+// rotate through wallets it made itself. This ceiling is app-wide and counts
+// both sides of every invitation — invitee credits included — so whatever
+// identity a caller invents, no more than this many credits are created a day.
+const MAX_REWARD_ROWS_PER_DAY = 24;
+// What those credits may actually pay out in a day, in XLM of reward value: the
+// same app-wide ceiling the faucet keeps.
+const MAX_DAILY_PAYOUT_XLM = 20;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const reply = (body, status = 200) => Response.json(body, { status });
@@ -161,11 +165,11 @@ export default async function (req) {
       const already = await rewardsApi.filter({ referred_wallet: address, side: 'invitee' }, { limit: 1 });
       if (already?.items?.length) return reply({ invited: true, completed: true, credited: 0 });
 
-      // The app shares one daily ceiling on inviter credits, so rotating
-      // referrer wallets cannot reopen the pool.
+      // One app-wide ceiling covers every credit, on either side, so rotating
+      // referrer or invitee wallets cannot reopen the pool.
       const since = new Date(Date.now() - DAY_MS).toISOString();
-      const creditedToday = await rewardsApi.count({ side: 'inviter', created_date: { $gte: since } });
-      if (Number(creditedToday) >= MAX_INVITER_CREDITS_PER_DAY) {
+      const creditedToday = await rewardsApi.count({ created_date: { $gte: since } });
+      if (Number(creditedToday) >= MAX_REWARD_ROWS_PER_DAY) {
         return reply({ invited: true, completed: true, credited: 0, capped: true });
       }
 
@@ -260,8 +264,29 @@ export default async function (req) {
         return reply({ amount: total, needs_trustline: true, trustline_required: true });
       }
 
+      // What the app has already paid out today, in XLM of reward value. The
+      // budget is app-wide, so a caller rotating through wallets it made itself
+      // still cannot take more than the day allows.
+      const since = new Date(Date.now() - DAY_MS).toISOString();
+      const price = await plunchPrice(server);
+      if (!(price > 0)) {
+        return reply({ error: 'The PLUNCH market price cannot be read right now. Try again in a moment.' }, 503);
+      }
+      const paidToday = await rewardsApi.filter(
+        { status: 'paid', paid_at: { $gte: since } },
+        { limit: 200 }
+      );
+      const paidXlmToday = (paidToday?.items || []).reduce(
+        (sum, row) => sum + (Number(row.xlm_value) || 0),
+        0
+      );
+      const budget = Math.floor((MAX_DAILY_PAYOUT_XLM - paidXlmToday) / price);
+      if (budget < 1) {
+        return reply({ error: 'The referral pool has paid its daily limit — try again after 24 hours.' }, 429);
+      }
+
       const pool = plunchBalance(await server.loadAccount(funder.publicKey()));
-      const amount = Math.min(total, Math.floor(pool));
+      const amount = Math.min(total, Math.floor(pool), budget);
       if (amount < 1) {
         return reply({ error: 'The PLUNCH reward pool is empty right now. Try again later.' }, 503);
       }

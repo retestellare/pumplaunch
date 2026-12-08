@@ -211,14 +211,24 @@ export async function generateOgCard(token, stats = {}) {
     type: 'image/png',
   });
   const { file_url } = await base44.integrations.Core.UploadPublicFile({ file });
-  // Recorded through the server, so a card is saved even when the visitor
-  // looking at the token is not the one who launched it.
-  await base44.functions
-    .invoke('tokenOgCard', { token_id: token.id, file_url })
-    .catch(() => {});
   const entry = { url: file_url, file, blob };
   cache.set(token.id, entry);
   return entry;
+}
+
+// The card becomes the token's own picture on every social share, so the
+// server only records it for the wallet that launched the token, proven by a
+// signature the caller supplies when it has one.
+export async function registerOgCard(token, url, auth) {
+  if (!token?.id || !url || !auth?.wallet || !auth?.proof) return;
+  await base44.functions
+    .invoke('tokenOgCard', {
+      token_id: token.id,
+      file_url: url,
+      wallet: auth.wallet,
+      proof: auth.proof,
+    })
+    .catch(() => {});
 }
 
 // Returns the card for a token, generating it once if it does not exist yet.

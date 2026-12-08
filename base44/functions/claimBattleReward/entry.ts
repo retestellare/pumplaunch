@@ -17,6 +17,10 @@ import {
 // The pool pays one reward at a time: two payouts racing for the same sequence
 // number would only make each other retry.
 const LOCK_KEY = 'arena-pool';
+const DAY_MS = 24 * 60 * 60 * 1000;
+// A wallet is free to make, so the ceiling on what the pool pays is app-wide:
+// whatever identities open runs, this much XLM worth leaves it in a day.
+const MAX_DAILY_PAYOUT_XLM = 10;
 const rows = (found: any): any[] => (Array.isArray(found) ? found : found?.items || []);
 
 export default async function (req: Request): Promise<Response> {
@@ -128,6 +132,25 @@ export default async function (req: Request): Promise<Response> {
       const pool = await poolReadiness(code, issuer, amount);
       if (!pool.ok) {
         return Response.json({ error: pool.reason }, { status: 400 });
+      }
+
+      // The day's payout budget is app-wide, not per wallet: a farm of free
+      // wallets cannot take more from the pool than the app pays in a day.
+      const since = new Date(Date.now() - DAY_MS).toISOString();
+      const paidToday = rows(
+        await db.BattleSession.filter(
+          { reward_status: { $in: ['claimed', 'pending_payout'] }, claimed_at: { $gte: since } },
+          { limit: 200 }
+        )
+      ).reduce(
+        (sum, paid) => sum + (Number(paid.reward_amount) || 0) * (Number(paid.price_xlm) || 0),
+        0
+      );
+      if (paidToday + amount * (Number(session.price_xlm) || 0) > MAX_DAILY_PAYOUT_XLM) {
+        return Response.json(
+          { error: 'The arena pool has paid its daily limit — try again after 24 hours.' },
+          { status: 429 }
+        );
       }
 
       // The claim is taken before anything moves: only the request that flips the

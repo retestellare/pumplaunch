@@ -443,8 +443,21 @@ export default async function (req: Request): Promise<Response> {
     const cleanDamage = Math.max(0, Math.round(damage));
     const cleanElapsed = Math.max(0, Math.min(BATTLE_SECONDS + 5, elapsed));
 
+    // The clock that counts is the server's: this fight can only have lasted as
+    // long as the time since the run was opened or pushed on. A report that
+    // outruns the clock was never fought, so it is refused rather than banked.
+    const openedAt = Date.parse(session.updated_date || '');
+    const serverElapsed = Number.isFinite(openedAt) ? (Date.now() - openedAt) / 1000 : null;
+    if (serverElapsed !== null && cleanElapsed > serverElapsed + 5) {
+      return Response.json({ error: 'That result arrived faster than the fight could have run' }, { status: 400 });
+    }
+    const clockRan = serverElapsed === null || serverElapsed >= MIN_WIN_SECONDS - 2;
+
     const won =
-      cleanBossHp === 0 && cleanElapsed >= MIN_WIN_SECONDS && cleanDamage >= maxHp;
+      clockRan &&
+      cleanBossHp === 0 &&
+      cleanElapsed >= MIN_WIN_SECONDS &&
+      cleanDamage >= maxHp;
 
     const fight = {
       player_hp: Math.max(0, Math.min(100, Math.round(playerHp))),

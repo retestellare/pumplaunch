@@ -1,4 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { ADDRESS_RE, proofIsValid } from '../../shared/walletProof.ts';
+import { isAppStorageUrl } from '../../shared/storage.ts';
 
 // The arena's link preview. X, Telegram and the rest read a page's meta tags
 // without running its JavaScript, so a plain /arena link can only ever show the
@@ -24,7 +26,9 @@ const ARENA_URL = `${APP_URL}/arena`;
 const FALLBACK_IMAGE =
   'https://media.base44.com/images/public/6aa9bbacb0994d71286ed596/bd00c4614_logo.png';
 const CARD_VERSION = 1;
-const STORAGE_HOST = 'media.base44.com';
+// The cards are the app's own artwork, not a player's: the wallet that runs the
+// platform is the only one allowed to record a picture for them.
+const ADMIN_WALLET = 'GBFMX2KMTEFL4ORYKSXVLGNLC3F5WTOEGSXBMVX7QANDSDAH35ULOARU';
 
 const rows = (found: any): any[] => (Array.isArray(found) ? found : found?.items || []);
 
@@ -122,14 +126,18 @@ export default async function (req: Request): Promise<Response> {
         if (version !== CARD_VERSION) {
           return Response.json({ error: 'This card design is out of date' }, { status: 400 });
         }
-        let host = '';
-        try {
-          host = new URL(fileUrl).host;
-        } catch {
-          return Response.json({ error: 'file_url is not a valid url' }, { status: 400 });
+        // The preview carries the app's name wherever an arena link is posted,
+        // so only the platform's own wallet, proven by signature, may set it.
+        const wallet = String(payload?.wallet || '');
+        if (
+          !ADDRESS_RE.test(wallet) ||
+          wallet !== ADMIN_WALLET ||
+          !proofIsValid(wallet, payload?.proof, 'arena-share')
+        ) {
+          return Response.json({ error: 'Only the app owner can change the arena cards' }, { status: 403 });
         }
         // Only a picture this app uploaded can become the arena's preview.
-        if (!host.endsWith(STORAGE_HOST)) {
+        if (!isAppStorageUrl(fileUrl)) {
           return Response.json({ error: 'file_url must be an uploaded card' }, { status: 400 });
         }
 

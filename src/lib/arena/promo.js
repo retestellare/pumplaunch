@@ -95,9 +95,11 @@ export function arenaPromoShare(promo) {
 }
 
 // A preview picture has to outlive the browser that drew it: the crawler
-// fetches it long after, so the card is uploaded to public storage once and
-// remembered by the server.
-async function registerArenaCard(promo, file) {
+// fetches it long after, so the card is uploaded to public storage and recorded
+// by the server. The cards carry the app's name, so only its own wallet — proven
+// by a signature — may record one.
+export async function registerArenaCard(promo, file, auth) {
+  if (!file || !auth?.wallet || !auth?.proof) return '';
   try {
     const { file_url } = await base44.integrations.Core.UploadPublicFile({ file });
     const res = await base44.functions.invoke('arenaShare', {
@@ -105,8 +107,10 @@ async function registerArenaCard(promo, file) {
       card_id: promo.id,
       file_url,
       version: ARENA_CARD_VERSION,
+      wallet: auth.wallet,
+      proof: auth.proof,
     });
-    return res.data?.image_url || file_url;
+    return res.data?.image_url || '';
   } catch {
     return '';
   }
@@ -125,17 +129,15 @@ export async function loadArenaCard(promo, storedUrl) {
   if (cardInflight.has(key)) return cardInflight.get(key);
 
   const task = (async () => {
+    // A card the server already holds needs no drawing: its public address is
+    // the preview and the link's own picture.
+    if (storedUrl) {
+      const card = { preview: storedUrl, image_url: storedUrl, file: null };
+      cardCache.set(key, card);
+      return card;
+    }
     const file = await renderPromoCard(promo).catch(() => null);
-    const imageUrl = storedUrl || (file ? await registerArenaCard(promo, file) : '');
-    const card = {
-      preview: imageUrl || (file ? URL.createObjectURL(file) : ''),
-      image_url: imageUrl,
-      file,
-    };
-    // Only a card with a public address can be reused: a local preview URL
-    // dies with the page that made it.
-    if (imageUrl) cardCache.set(key, card);
-    return card;
+    return { preview: file ? URL.createObjectURL(file) : '', image_url: '', file };
   })().finally(() => cardInflight.delete(key));
 
   cardInflight.set(key, task);

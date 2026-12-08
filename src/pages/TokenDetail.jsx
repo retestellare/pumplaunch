@@ -25,6 +25,7 @@ import { ensureOgCard } from '@/lib/ogImage';
 import { formatXlmPrice } from '@/lib/price';
 import { tokenBadges, earnedBadgeLabels } from '@/lib/tokenBadges';
 import { useWallet } from '@/lib/wallet';
+import { getProof } from '@/lib/walletProof';
 import { isAdminWallet } from '@/lib/admin';
 
 function fmtXlm(n, d = 2) {
@@ -214,6 +215,13 @@ export default function TokenDetail() {
             imageFile={ogCard.file}
             price={price}
             change24h={change24h}
+            // Only the launching wallet may record the card on the token; the
+            // signature is asked for when that wallet shares, not on page load.
+            authorize={async () => {
+              const address = wallet?.address;
+              if (!address || (address !== token.creator && !isAdminWallet(address))) return null;
+              return { wallet: address, proof: await getProof(wallet.address, 'token-og') };
+            }}
           />
         )}
 
