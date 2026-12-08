@@ -1,5 +1,7 @@
 import { Trophy, Skull, Loader2, Gift, RotateCcw, CheckCircle2, Info } from 'lucide-react';
 import TokenIcon from '@/components/TokenIcon';
+import ShareButton from '@/components/ShareButton';
+import { arenaCashoutShare } from '@/lib/share';
 import { fmtAmount } from '@/lib/arena/format';
 
 // What the run came to: the fight's score, the bank it built, and the payout the
@@ -94,6 +96,19 @@ export default function ArenaResult({ result, claiming, onClaim, onAgain, onRetr
                   >
                     View the payment
                   </a>
+                )}
+                {cashed && (
+                  <div className="pt-1">
+                    <ShareButton
+                      payload={arenaCashoutShare({
+                        token: result.token,
+                        amount: result.reward,
+                        levels: result.levels,
+                      })}
+                      label="Share the win"
+                      variant="ghost"
+                    />
+                  </div>
                 )}
               </div>
             ) : (

@@ -66,6 +66,18 @@ export function tradeShare({ token, side, quoteLabel, amount, received }) {
   };
 }
 
+// A cash-out is the arena's own proof that it pays: the run's bank and the
+// token ride along with the post, so the link lands with a number attached.
+export function arenaCashoutShare({ token, amount, levels }) {
+  const label = (parseFloat(amount) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  const beaten = levels > 0 ? ` after beating ${levels} boss${levels === 1 ? '' : 'es'}` : '';
+  return {
+    title: `Cashed out ${label} $${token?.symbol} in the Meme Arena`,
+    text: `🏆 Just cashed out ${label} $${token?.symbol} from the Meme Arena on ${APP_NAME}${beaten}. Fight the boss, bank the prize.`,
+    url: absoluteUrl('/arena'),
+  };
+}
+
 export function launchShare({ id, symbol, name }) {
   return {
     title: `$${symbol} just launched`,
