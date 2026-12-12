@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Image } from '@/components/ui/image';
 import { Copy, RefreshCw } from 'lucide-react';
+import LogoPicker from '@/components/manage/LogoPicker';
 import {
   REGISTRY_FILE,
   assetImage,
@@ -115,22 +115,17 @@ export default function RegistryEditor({ kind, record, onSaved }) {
           rows={3}
           className={`${inputClass} resize-none`}
         />
-        <div className="flex gap-2">
-          <input
-            value={form.image}
-            onChange={(e) => setForm({ ...form, image: e.target.value })}
-            placeholder="Artwork URL"
-            className={`${inputClass} font-mono text-xs`}
-          />
-          {form.image && (
-            <Image
-              src={form.image}
-              fittingType="fill"
-              alt={form.name || 'Artwork'}
-              className="w-11 h-11 rounded-xl border border-white/5 shrink-0"
-            />
-          )}
-        </div>
+        <LogoPicker
+          value={form.image}
+          onChange={(image) => setForm({ ...form, image })}
+          onError={(text) => setStatus({ tone: 'bad', text })}
+        />
+        <input
+          value={form.image}
+          onChange={(e) => setForm({ ...form, image: e.target.value })}
+          placeholder="Artwork URL"
+          className={`${inputClass} font-mono text-xs`}
+        />
       </div>
 
       <div className="bg-black/30 rounded-xl p-3">

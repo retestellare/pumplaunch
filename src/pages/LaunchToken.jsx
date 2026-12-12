@@ -177,6 +177,7 @@ export default function LaunchToken() {
   const [retrying, setRetrying] = useState(false);
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
+  const [logoBusy, setLogoBusy] = useState(false);
   const [tomlText, setTomlText] = useState('');
   const [tokenId, setTokenId] = useState(null);
   const [availableXlm, setAvailableXlm] = useState(null);
@@ -243,15 +244,24 @@ export default function LaunchToken() {
       .catch(() => setLedgerTime(0));
   }, [lockedMode, lockMode, ledgerTime]);
 
-  const handleImageChange = (e) => {
+  const handleImageChange = async (e) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    if (file.size > MAX_IMAGE_SIZE) {
-      toast({ title: 'Image must be 2MB or smaller', variant: 'destructive' });
-      return;
+    setLogoBusy(true);
+    try {
+      // Any photo, any size: it is cropped square and re-encoded to the one
+      // format wallets render, which is also what keeps the file small.
+      const ready = await squareLogoFile(file);
+      if (ready.size > MAX_IMAGE_SIZE) {
+        toast({ title: 'That image could not be prepared', description: 'Try a different photo.', variant: 'destructive' });
+        return;
+      }
+      setImageFile(ready);
+      setImagePreview(URL.createObjectURL(ready));
+    } finally {
+      setLogoBusy(false);
     }
-    setImageFile(file);
-    setImagePreview(URL.createObjectURL(file));
   };
 
   const validate = () => {
@@ -1364,7 +1374,7 @@ export default function LaunchToken() {
             )}
 
             <div>
-              <label className="text-xs text-white/40 mb-1.5 block">Token Logo (optional, max 2MB)</label>
+              <label className="text-xs text-white/40 mb-1.5 block">Token Logo (optional)</label>
               <div className="flex items-center gap-3">
                 {imagePreview ? (
                   <img src={imagePreview} alt="logo preview" className="w-14 h-14 rounded-xl object-cover" />
@@ -1374,12 +1384,21 @@ export default function LaunchToken() {
                   </div>
                 )}
                 <label className="flex-1 cursor-pointer">
-                  <input type="file" accept="image/*" onChange={handleImageChange} className="hidden" disabled={blocked} />
-                  <div className="px-3 py-3 bg-black/30 border border-white/5 rounded-xl text-sm text-white/60 text-center hover:bg-white/5 transition disabled:opacity-40">
-                    {imageFile ? 'Change image' : 'Upload logo'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageChange}
+                    className="hidden"
+                    disabled={blocked || logoBusy}
+                  />
+                  <div className="px-3 py-3 bg-black/30 border border-white/5 rounded-xl text-sm text-white/60 text-center hover:bg-white/5 transition">
+                    {logoBusy ? 'Preparing…' : imageFile ? 'Change image' : 'Choose from photos'}
                   </div>
                 </label>
               </div>
+              <p className="text-[10px] text-white/30 mt-1.5">
+                Any photo works — it is cropped square and saved as a 512×512 PNG that wallets read.
+              </p>
             </div>
 
             <div>
