@@ -9,6 +9,76 @@ ORG_DESCRIPTION="Stellar Pump — launch and trade memecoins and NFT collections
 ORG_KEYWORDS="stellar, memecoin, nft, launchpad, xlm, dex"
 
 [[CURRENCIES]]
+code="FSNC"
+issuer="GCHNRYQPCVVRJDBU7SO7LY7HBWUDWECSB3EZZTA3GV2JCNLX4HVNQOQ3"
+name="FISSION Core"
+desc="FSNC is the scarce, high-density ecosystem counterpart directly linked to FISSION on the Stellar network. While FISSION splits value down to the smallest stroop (0.0000001 XLM) for hyper-accessible micro-utility, FSNC acts as the concentrated core anchor—providing governance weight, liquidity boosting, and strategic alignment for the broader FISSION ecosystem. Total Supply: 10,000 FSNC (Hard-capped). Airdrop Mechanics: 25% (2,500 FSNC) is allocated to an ecosystem drop distributed to active FISSION holders, liquidity providers, and Stellar network participants based on snapshot balances and pool activity, while the remaining 75% (7,500 FSNC) supports AMM liquidity pools (FSNC/FISSION and FSNC/XLM) and community-governed FISSION ecosystem initiatives. Disclaimer: This description is for informational and creative purposes only and does not constitute financial, investment, legal, or tax advice. Digital assets are highly volatile and speculative, carrying a high risk of partial or total loss. Always do your own research (DYOR) and consider local regulations before interacting with any token or smart contract."
+image="https://base44.app/api/apps/6aa9bbacb0994d71286ed596/files/mp/public/6aa9bbacb0994d71286ed596/8d700682e174a4bbee1fdffc4bf7f545_FSNC.svg"
+
+[[CURRENCIES]]
+code="SKEST"
+issuer="GDZ2YIELYXJTP2EDUGAEK3AQL733TV7CW67ROFD7S54OLDYLL7WMRT2L"
+name="Swift Kestrel"
+desc="SKEST is a community-driven memecoin on the Stellar network built for sharp execution, lightweight speed, and effortless micro-value exchange. With a total supply of 100,000,000 SKEST, the project allocates 25% (25,000,000 SKEST) directly to claimable balance airdrops, active holders, and grassroots community rewards, while dedicating the remaining 75% (75,000,000 SKEST) to deep AMM liquidity pools, DEX activity, and ongoing ecosystem growth—keeping the token fast, lean, and community-owned. Disclaimer: This description is for informational and creative purposes only and does not constitute financial, investment, legal, or tax advice. Memecoins are highly volatile, speculative digital assets with no guaranteed value or return. Always do your own research (DYOR) and check local regulations before interacting with any token or smart contract."
+image="https://base44.app/api/apps/6aa9bbacb0994d71286ed596/files/mp/public/6aa9bbacb0994d71286ed596/d3b5611c510f362598433278798e1520_SKEST.png"
+
+[[CURRENCIES]]
+code="WRDN"
+issuer="GCQYVRQNHYEJSZXK37U6XDH4ZDMF5GZACF6W5TP55DUJYZDRIJGAOT5M"
+name="Meme warden"
+desc="**MEME WARDEN** — $WRDN   Keeping the trenches in check. No rugs. No mercy. Just memes, mayhem, and law enforcement for the degen frontier. 🚨🐸"
+image="https://base44.app/api/apps/6aa9bbacb0994d71286ed596/files/mp/public/6aa9bbacb0994d71286ed596/3d1d6929b3a67453cd9152c04033e888_wrdn-logo.png"
+
+[[CURRENCIES]]
+code="FISSION"
+issuer="GD2PYS2CYHJUDARKPUSK6KOR3MFQ4DYIB4XMS2SH5BPWRY475QJF6VPK"
+name="Stellar Fission"
+desc="FISSION is a fair-launch memecoin built on the smallest unit of the Stellar network ($0.0000001 XLM). While legacy chains chase inflated price targets, FISSION celebrates sub-cent precision, instant settlement, and near-zero fees through a culture of hyper-accessible micro-value. Total Supply: 1,000,000,000 FISSION (1 Billion) Airdrop: 25% (250,000,000 FISSION) allocated to active Stellar ecosystem participants, early supporters, and community drops. Remaining Supply: Dedicated to AMM liquidity pools, ecosystem growth, and community initiatives. Disclaimer: This description is for informational and creative purposes only and does not constitute financial, investment, legal, or tax advice. Memecoins are highly volatile, speculative digital assets with a high risk of partial or total loss. Always do your own research (DYOR) and consider local regulations before interacting with any token or smart contract."
+image="https://base44.app/api/apps/6aa9bbacb0994d71286ed596/files/mp/public/6aa9bbacb0994d71286ed596/8a032c2cd2dfcb532681cfb1197e2f38_FSN.png"
+
+[[CURRENCIES]]
+code="FKNT"
+issuer="GDYPUWQ6WWVTEIIKNOQV773RBNYTO4L2GQDQPKL6EP6V4GIEFH75PQDB"
+name="Fakeout Hunters"
+desc="Fakeout Hunters (FKNT) is an experimental Stellar meme token uniting disciplined holders who spot false breakouts and resist market noise, pairing wry breakout-hunter lore and an experimental \"Fakeout Trap-Meter\" simulator that tracks simulated trap-immunity scores and poise streaks on a fixed 10,000 FKNT supply with permanently blackholed issuer keys; 25% of the total supply (2,500 FKNT) funds a long-term holder airdrop distributed across 4 unannounced snapshots during a 120-day epoch, rewarding wallets that maintain a continuous, non-decreasing balance without selling between checkpoints while disqualifying anyone who sells mid-cycle from the drop. (Experimental meme & telemetry token; no guaranteed financial return, yield, or investment promise.)"
+image="https://base44.app/api/apps/6aa9bbacb0994d71286ed596/files/mp/public/6aa9bbacb0994d71286ed596/abadda18aa5e5c29d10ca7e765938183_FakeoutHunters.png"
+
+[[CURRENCIES]]
+code="xLMNR"
+issuer="GDKA6WVMFSA73BMEVKPO6WXSSWP4MPRBDJVSXLLSEVIEVH226L5RJ7NL"
+name="Lumenaire v2"
+desc="Built on Stellar. Powered by conviction! Lumenaire isn't just a token, it's the culture layer of the chain. While others build infrastructure, we build movement. XLM moves value. LMNR moves people."
+image="https://www.thelumenaire.com/images/xLMNR-icon.png"
+
+[[CURRENCIES]]
+code="OWLFA"
+issuer="GB762RFCRBYC54SQYGTRPG37OG5MWA6CCKX243XB7JHUVN6NT7TWXDMF"
+name="OWLFA"
+desc="where alpha meets the all-seeing owl. A meme coin born from hidden knowledge, late-night charts, and occult energy. Not just chasing trends — decoding signals from beyond the veil. The eyes are always watching. Real eyes realize The wise move first. 🦉⚡"
+image="https://res.cloudinary.com/dvrxujeru/image/upload/v1779376970/17517_11zon_ngf25u.png"
+
+[[CURRENCIES]]
+code="MAGC"
+issuer="GA5EYZUPYS4YHZ3A244DXTYWORF4CEPRHT6FMA3CQ5ZEPTWW3CGMRPMU"
+name="MAGC"
+desc="💡 Vision ​The Magnete Calamita project isn't just a number on a digital ledger; it's a symbol of unity. Our vision is to create a financial 'magnetic field' where every participant contributes to the strength of the entire network, making the transfer of value as simple and natural as physical attraction."
+image="https://base44.app/api/apps/69c9dfa6b4f53e37447d2151/files/mp/public/69c9dfa6b4f53e37447d2151/275c59780_19457.png"
+
+[[CURRENCIES]]
+code="369"
+issuer="GAOZPXNUAL2GPATYKLTT3UIADO7VZ2ZSRM6BPKNX6LGK7M2LYGT3VTF7"
+name="369"
+desc="369 magic number"
+image="https://base44.app/api/apps/69c9dfa6b4f53e37447d2151/files/mp/public/69c9dfa6b4f53e37447d2151/1f00cab77_13111.jpg"
+
+[[CURRENCIES]]
+code="GHST"
+issuer="GDJ7Q4G55CSQ4ZX2AAAKJSHKARD7QPIXHB5LJJB5OSPQM7QZORPUNEGG"
+name="Ledger Ghosts"
+desc="Ledger Ghosts (GHST) rallies the quiet order-book ghosts on Stellar who watch red and green candles flicker in total calm while jittery traders chase every false breakout, pairing playful meme lore and an experimental \"Orderbook Ghost-Ping\" telemetry gauge that scores wallet stillness and depth-calm vibes with a hard-capped 1,000 GHST supply and permanently blackholed issuer keys; 50% of the supply (500 GHST) fuels a long-term holder airdrop across 4 unannounced snapshots over a 120-day epoch, rewarding wallets that hold without selling between checkpoints while booting anyone who panics and dumps mid-cycle out of the drop. (Experimental meme & telemetry token; no guaranteed financial return, yield, or investment promise.)"
+image="https://base44.app/api/apps/6aa9bbacb0994d71286ed596/files/mp/public/6aa9bbacb0994d71286ed596/6e88ed081f8fef6a301946360e0745eb_LedgerGhosts-1.png"
+
+[[CURRENCIES]]
 code="OOPS"
 issuer="GDP5LJMA5L76TZZ33VRKAUNXNU6WRDAMJLIN4HMQUHAAHANFTYOHX4PO"
 name="OOPS"
@@ -200,6 +270,26 @@ issuer="GBUPZWBBUTFDICDX5KRBPBOC3ISWCEQ6NVHFOV2MY6JQGNQJYVQRGJMA"
 name="Roket"
 desc="Rocket meme launch"
 image="https://base44.app/api/apps/6aa9bbacb0994d71286ed596/files/mp/public/6aa9bbacb0994d71286ed596/803b1f1bf_29525.png"
+
+[[CURRENCIES]]
+code="FSNVIP"
+issuer="GCRBEO7AYGKXWOESTCAZI4H64AZDT6MADHPLQ3646E2ZXQGM6CM446CO"
+name="FISSION VIP Royalty Membership"
+desc="A limited collection of 2,500 utility NFTs granting VIP Royalty Membership in the FISSION fair-launch ecosystem, celebrating sub-cent precision ($0.0000001 XLM) and near-zero fees on the Stellar Network. Holding multiple VIP Royalty Membership NFTs directly scales airdrop rewards from the 250,000,000 FISSION allocation through cumulative rarity weights and multi-NFT stack bonuses across four membership tiers: Stroop Spark (1,400) for entry community supporters and fair-launch participants; Micro-Core (700) for active Stellar ecosystem users and early holders; Chain-Reaction (300) for multi-NFT collectors and AMM liquidity supporters; and Sovereign Nucleus (100) for top-tier VIP Royalty members, max-stack holders, and core ecosystem champions."
+image="https://base44.app/api/apps/6aa9bbacb0994d71286ed596/files/mp/public/6aa9bbacb0994d71286ed596/3cefe9819b0bb2c6033e4d9f31f45e29_VIPROYALTYMembership.gif"
+display_decimals=0
+fixed_number=2500
+anchor_asset_type="nft"
+
+[[CURRENCIES]]
+code="GBLNHOAR"
+issuer="GBTIYHXDIGAEELEHL6ZGN5XDR4Z3MAVSMEJ5NMS5S36BAEPVT5X7CH3T"
+name="Goblin Fee-Hoarders"
+desc="A limited collection of 5,000 utility & lore NFTs built around the Soroban Goblin (GBLN) meme ecosystem and its experimental Fee-Hoard Telemetry simulator on the Stellar Network. Representing four ranks of gas-saving hoarders that pair with non-selling GBLN balances across 4 unannounced on-chain snapshots over a 120-day epoch (500,000 GBLN total airdrop pool; 125,000 GBLN per checkpoint): Stroop Scavenger (2,850) for entry community members and new telemetry participants; Batch Hoarder (1,350) for consistent non-selling holders across checkpoints; Ledger Vaultkeeper (600) for higher-balance hoarders and active DEX liquidity supporters; and Soroban Arch-Goblin (200) for top-tier diamond-hand holders, full-epoch survivors, and core ecosystem contributors. (Experimental meme & telemetry collectible; no guaranteed financial return, yield, or investment promise.)"
+image="https://base44.app/api/apps/6aa9bbacb0994d71286ed596/files/mp/public/6aa9bbacb0994d71286ed596/18fc51055acf7e7e1491196246eece3c_7bf7748ea6732414a7d33a79f3c47e4f-visible-fallback.png"
+display_decimals=0
+fixed_number=5000
+anchor_asset_type="nft"
 
 [[CURRENCIES]]
 code="NOMADWAY"

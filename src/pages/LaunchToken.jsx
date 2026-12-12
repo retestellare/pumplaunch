@@ -12,6 +12,7 @@ import PoolPairSelector, { fmtPoolAmount } from '@/components/launch/PoolPairSel
 import ShareButton from '@/components/ShareButton';
 import { launchShare } from '@/lib/share';
 import { ensureOgCard } from '@/lib/ogImage';
+import { squareLogoFile } from '@/lib/logoFile';
 import {
   loadAccount,
   parseBalances,
@@ -374,7 +375,9 @@ export default function LaunchToken() {
 
       if (!store.image_url && imageFile) {
         setStage('issuer', 'Uploading logo…');
-        const uploadResult = await base44.integrations.Core.UploadPublicFile({ file: imageFile });
+        const uploadResult = await base44.integrations.Core.UploadPublicFile({
+          file: await squareLogoFile(imageFile),
+        });
         store.image_url = uploadResult.file_url;
         saveAttempt(store);
       }
