@@ -89,27 +89,36 @@ async function dailyLevels(
     { wallet_address: wallet, demo: false, status: { $in: ['between', 'won', 'lost'] } },
     { sort: '-updated_date', limit: 50 }
   );
-  const recent = rows(found)
-    .filter((s: any) => s.demo !== true && (s.levels_beaten || 0) > 0)
-    .map((s: any) => ({
-      levels: s.levels_beaten || 0,
-      at: new Date(s.updated_date || s.ended_at || s.created_at || s.created_date).getTime(),
-    }))
-    .filter((r: any) => Number.isFinite(r.at) && r.at >= cutoff)
-    .sort((a: any, b: any) => a.at - b.at);
-  const used = recent.reduce((sum: number, r: any) => sum + r.levels, 0);
-  // The moment enough of the oldest levels age out to free the next fight.
-  let resetAt: string | null = null;
-  if (used >= DAILY_LEVEL_LIMIT) {
-    let remaining = used;
-    for (const r of recent) {
-      remaining -= r.levels;
-      if (remaining < DAILY_LEVEL_LIMIT) {
-        resetAt = new Date(r.at + DAY).toISOString();
-        break;
-      }
+  // Every cleared level carries its own moment, so a run that spans the window
+  // — a saved run picked up the next day — only spends the levels it actually
+  // cleared inside it. Five levels are therefore always available again once a
+  // day has passed, however long the run itself has been going.
+  const stamps: number[] = [];
+  for (const s of rows(found)) {
+    if (s.demo === true) continue;
+    const logged = (Array.isArray(s.levels_at) ? s.levels_at : [])
+      .map((t: any) => new Date(t).getTime())
+      .filter((t: any) => Number.isFinite(t));
+    if (logged.length) {
+      stamps.push(...logged);
+      continue;
+    }
+    // A run opened before levels were timestamped: its levels belong to the day
+    // the run began, so a run carried over from an earlier day frees today's
+    // five instead of spending them all over again.
+    const beaten = s.levels_beaten || 0;
+    const at = new Date(s.created_at || s.created_date).getTime();
+    if (beaten > 0 && Number.isFinite(at)) {
+      for (let i = 0; i < beaten; i += 1) stamps.push(at);
     }
   }
+  const recent = stamps.filter((t) => t >= cutoff).sort((a, b) => a - b);
+  const used = recent.length;
+  // The moment enough of the oldest levels age out to free the next fight.
+  const resetAt =
+    used >= DAILY_LEVEL_LIMIT
+      ? new Date(recent[used - DAILY_LEVEL_LIMIT] + DAY).toISOString()
+      : null;
   return { used, resetAt };
 }
 
@@ -321,6 +330,7 @@ export default async function (req: Request): Promise<Response> {
         boss_hp: boss.hp,
         run_bank: 0,
         levels_beaten: 0,
+        levels_at: [],
         payout_percent: 0,
         created_at: new Date().toISOString(),
       });
@@ -484,6 +494,12 @@ export default async function (req: Request): Promise<Response> {
         status: 'between',
         run_bank: nextBank,
         levels_beaten: levelsBeaten + 1,
+        // The moment this level fell: the daily allowance is a rolling window
+        // over these, never a run's lifetime total.
+        levels_at: [
+          ...(Array.isArray(session.levels_at) ? session.levels_at : []),
+          new Date().toISOString(),
+        ],
         reward_amount: 0,
         reward_status: 'none',
         payout_percent: 0,

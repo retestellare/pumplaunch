@@ -74,6 +74,14 @@
       "type": "number",
       "default": 0
     },
+    "levels_at": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "default": []
+    },
     "payout_percent": {
       "type": "number",
       "default": 0
