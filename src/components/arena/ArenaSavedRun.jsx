@@ -31,8 +31,15 @@ export default function ArenaSavedRun({ saved, token, busy, onResume, onCashOut 
         <span className="text-[10px] text-white/40">
           {saved.levels_beaten} beaten · next up
         </span>
-        <span className="text-[11px] font-black text-white/80">
-          {saved.next_boss ? `${saved.next_boss.name} · Lv ${saved.next_boss.level}` : 'Next level'}
+        <span className="text-right">
+          <span className="block text-[11px] font-black text-white/80">
+            {saved.next_boss ? `${saved.next_boss.name} · Lv ${saved.next_boss.level}` : 'Next level'}
+          </span>
+          {saved.next_boss && (
+            <span className="block text-[9px] font-black uppercase tracking-[.12em] text-[#10B981]">
+              Difficulty Level {saved.next_boss.difficulty || 1}
+            </span>
+          )}
         </span>
       </div>
 

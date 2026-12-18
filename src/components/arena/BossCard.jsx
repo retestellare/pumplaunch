@@ -18,8 +18,13 @@ export default function BossCard({ boss, defeated = 0, token }) {
       <div className="mt-2 flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="text-xl font-black leading-none tracking-tight truncate">{boss.name}</div>
-          <div className="mt-1 text-[11px] font-bold text-white/40">
-            Level {boss.level} · {difficulty}
+          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-white/40">
+            <span>
+              Level {boss.level} · {difficulty}
+            </span>
+            <span className="rounded-full border border-[#10B981]/30 bg-[#10B981]/10 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-[.12em] text-[#10B981]">
+              Difficulty Level {boss.difficulty || 1}
+            </span>
           </div>
         </div>
         <div className="text-right shrink-0">

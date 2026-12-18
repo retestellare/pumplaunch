@@ -1,15 +1,16 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { ADDRESS_RE, proofIsValid } from '../../shared/walletProof.ts';
 import {
-  BOSSES,
   BATTLE_SECONDS,
   DAILY_LEVEL_LIMIT,
   DEFEAT_PAYOUT_PERCENT,
+  MAX_DIFFICULTY,
   MIN_WIN_SECONDS,
   bossFor,
   defeatPayout,
   liveChangePct,
   publicBoss,
+  scaleBoss,
   roundTokens,
   runBankCapTokens,
   runCapTokens,
@@ -82,7 +83,7 @@ async function fighterRow(db: any, wallet: string, week: string) {
 async function dailyLevels(
   db: any,
   wallet: string
-): Promise<{ used: number; resetAt: string | null }> {
+): Promise<{ used: number; resetAt: string | null; difficulty: number }> {
   const DAY = 24 * 60 * 60 * 1000;
   const cutoff = Date.now() - DAY;
   const found = await db.BattleSession.filter(
@@ -119,12 +120,20 @@ async function dailyLevels(
     used >= DAILY_LEVEL_LIMIT
       ? new Date(recent[used - DAILY_LEVEL_LIMIT] + DAY).toISOString()
       : null;
-  return { used, resetAt };
+  // The day a player is on: one difficulty level for every day they have fought
+  // on, so coming back tomorrow meets the same five bosses one step tougher.
+  const days = new Set(stamps.map((t) => new Date(t).toISOString().slice(0, 10)));
+  const today = new Date().toISOString().slice(0, 10);
+  const difficulty = Math.min(
+    MAX_DIFFICULTY,
+    days.has(today) ? days.size : days.size + 1
+  );
+  return { used, resetAt, difficulty };
 }
 
 // A run left between two bosses waits for its player: it keeps its level and its
 // whole bank, and picking it back up costs no daily attempt.
-async function savedRun(db: any, wallet: string) {
+async function savedRun(db: any, wallet: string, difficulty: number) {
   const found = await db.BattleSession.filter(
     { wallet_address: wallet, demo: false, status: 'between' },
     { sort: '-created_date', limit: 1 }
@@ -132,7 +141,7 @@ async function savedRun(db: any, wallet: string) {
   const session = rows(found)[0];
   if (!session) return null;
   const level = session.boss_level || 1;
-  const next = bossFor(level);
+  const next = scaleBoss(bossFor(level), difficulty);
   // A saved bank that already holds the 1 XLM cap cannot climb any further: the
   // only move left is to cash it out and start a fresh run.
   const atCap = (session.run_bank || 0) >= runBankCapTokens(session.price_xlm);
@@ -214,7 +223,7 @@ export default async function (req: Request): Promise<Response> {
     if (action === 'status') {
       const week = weekKey();
       if (!ADDRESS_RE.test(wallet)) {
-        const first = publicBoss(bossFor(0));
+        const first = publicBoss(scaleBoss(bossFor(0), 1));
         return Response.json({
           week,
           defeated: 0,
@@ -228,11 +237,9 @@ export default async function (req: Request): Promise<Response> {
       }
       const fighter = await fighterRow(db, wallet, week);
       const defeated = fighter?.bosses_defeated || 0;
-      const onDeck = publicBoss(bossFor(defeated));
-      const [{ used, resetAt }, saved] = await Promise.all([
-        dailyLevels(db, wallet),
-        savedRun(db, wallet),
-      ]);
+      const { used, resetAt, difficulty } = await dailyLevels(db, wallet);
+      const onDeck = publicBoss(scaleBoss(bossFor(defeated), difficulty));
+      const saved = await savedRun(db, wallet, difficulty);
       return Response.json({
         week,
         defeated,
@@ -275,7 +282,7 @@ export default async function (req: Request): Promise<Response> {
       }
 
       // Only levels beaten close the arena: five a day, defeats never count.
-      const { used } = await dailyLevels(db, wallet);
+      const { used, difficulty } = await dailyLevels(db, wallet);
       if (used >= DAILY_LEVEL_LIMIT) {
         return Response.json(
           {
@@ -296,7 +303,7 @@ export default async function (req: Request): Promise<Response> {
         fighterRow(db, wallet, weekKey()),
       ]);
       const defeated = fighter?.bosses_defeated || 0;
-      const boss = bossFor(defeated);
+      const boss = scaleBoss(bossFor(defeated), difficulty);
 
       const change = await liveChangePct(tokenCode, token.issuer);
       const attackBonus = (held >= 2 ? 0.1 : 0) + (change != null && change > 0 ? 0.2 : 0);
@@ -359,11 +366,11 @@ export default async function (req: Request): Promise<Response> {
         return Response.json({ error: 'This run is not waiting on a decision' }, { status: 400 });
       }
       const beaten = session.boss_level || 1;
-      // The ladder wraps: clearing the fifth level leads back to the first boss,
-      // so a run never dead-ends at the top.
-      const boss = bossFor(beaten);
       // Five levels a day: the next one waits for the window to roll over.
-      const { used } = await dailyLevels(db, wallet);
+      const { used, difficulty } = await dailyLevels(db, wallet);
+      // The ladder wraps: clearing the fifth level leads back to the first boss,
+      // so a run never sits on one name — and each day's crop is a step tougher.
+      const boss = scaleBoss(bossFor(beaten), difficulty);
       if (used >= DAILY_LEVEL_LIMIT) {
         return Response.json(
           { error: `Daily limit reached — ${DAILY_LEVEL_LIMIT} levels every 24 hours. Cash out to bank this run.` },
@@ -432,7 +439,11 @@ export default async function (req: Request): Promise<Response> {
     // Closing an already-closed battle answers with what is on record, so a
     // retried request never counts twice.
     if (session.status !== 'active') {
-      const onDeck = session.status === 'between' ? bossFor(session.boss_level || 1) : null;
+      const { difficulty } = await dailyLevels(db, wallet);
+      const onDeck =
+        session.status === 'between'
+          ? scaleBoss(bossFor(session.boss_level || 1), difficulty)
+          : null;
       return Response.json({
         session,
         boss: onDeck ? publicBoss(onDeck, session.price_xlm) : null,
@@ -535,11 +546,11 @@ export default async function (req: Request): Promise<Response> {
     const beaten = session.boss_level || 1;
     // A win spends one of the day's five levels; once they are gone the run can
     // only be banked, so the panel offers the cash out instead of the ladder.
-    const { used } = won ? await dailyLevels(db, wallet) : { used: 0 };
+    const { used, difficulty } = await dailyLevels(db, wallet);
     const atDailyCap = won && used >= DAILY_LEVEL_LIMIT;
     return Response.json({
       session: { ...session, ...patch, ...(updated || {}) },
-      boss: won ? publicBoss(bossFor(beaten), session.price_xlm) : null,
+      boss: won ? publicBoss(scaleBoss(bossFor(beaten), difficulty), session.price_xlm) : null,
       can_continue: won && !atCap && !atDailyCap,
       at_cap: atCap,
       at_daily_cap: atDailyCap,

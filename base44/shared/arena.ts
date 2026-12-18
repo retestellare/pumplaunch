@@ -85,9 +85,31 @@ export function defeatPayout(bank: number, levelsBeaten: number): number {
 // bar in damage; anything faster or lighter is not a real fight.
 export const MIN_WIN_SECONDS = 3;
 
+// The ladder cycles: every fight is a different boss, and once the fifth falls
+// the next one is the first again, so a run never sits on one name for ever.
 export function bossFor(defeated: number): Boss {
-  const index = Math.min(Math.max(Math.floor(defeated || 0), 0), BOSSES.length - 1);
+  const n = Math.floor(defeated || 0);
+  const index = ((n % BOSSES.length) + BOSSES.length) % BOSSES.length;
   return BOSSES[index];
+}
+
+// How many days of fighting the ladder shows. A player's first day is level 1,
+// the next day level 2, and so on; the label never exceeds this.
+export const MAX_DIFFICULTY = 10;
+
+// The same five bosses come back each day, a little tougher and worth a little
+// more: their health climbs and their purse climbs with it, so a later day's
+// fight lasts longer without ever becoming a one-hit loss. The difficulty level
+// travels with the boss, so every screen can name the day it belongs to.
+export function scaleBoss(boss: Boss, difficulty: number): Boss & { difficulty: number } {
+  const d = Math.min(Math.max(Math.floor(difficulty || 1), 1), MAX_DIFFICULTY);
+  const step = d - 1;
+  return {
+    ...boss,
+    difficulty: d,
+    hp: Math.round(boss.hp * (1 + 0.12 * step)),
+    prize: Math.round(boss.prize * (1 + 0.2 * step)),
+  };
 }
 
 // What the client is allowed to know about the boss before the fight starts.
@@ -99,6 +121,7 @@ export function publicBoss(boss: Boss, priceXlm?: number | null) {
   return {
     level: boss.level,
     name: boss.name,
+    difficulty: (boss as any).difficulty || 1,
     hp: boss.hp,
     damage: boss.damage,
     interval: boss.interval,

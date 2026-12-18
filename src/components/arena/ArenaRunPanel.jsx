@@ -44,6 +44,11 @@ export default function ArenaRunPanel({
             <div className="truncate text-[12px] font-black">
               {nextBoss ? `${nextBoss.name} · Lv ${nextBoss.level}` : 'Ladder cleared'}
             </div>
+            {nextBoss && (
+              <div className="mt-0.5 text-[9px] font-black uppercase tracking-[.14em] text-[#10B981]">
+                Difficulty Level {nextBoss.difficulty || 1}
+              </div>
+            )}
           </div>
           <div className="shrink-0 text-right">
             <div className="text-[9px] font-black uppercase tracking-[.16em] text-white/30">Purse</div>

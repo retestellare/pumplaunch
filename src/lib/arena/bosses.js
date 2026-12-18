@@ -3,6 +3,7 @@
 export const FALLBACK_BOSS = {
   level: 1,
   name: 'MEGA WHALE',
+  difficulty: 1,
   hp: 900,
   damage: 11,
   interval: 2800,
